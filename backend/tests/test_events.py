@@ -1,0 +1,126 @@
+"""Event countdown (spec 2026-12-27 §4): the next visible event, plus admin CRUD."""
+
+from datetime import date, timedelta
+
+from tests.conftest import login, make_user
+
+TODAY = date.today()
+
+
+def in_days(n: int) -> str:
+    return (TODAY + timedelta(days=n)).isoformat()
+
+
+def admin(client, session):
+    make_user(session, username="chef", is_admin=True)
+    login(client, username="chef")
+
+
+def create(client, **kw):
+    body = {"title": "Stuttgart-Lauf", "event_date": in_days(30)} | kw
+    r = client.post("/api/events", json=body)
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def test_current_ohne_events_ist_null(client, session):
+    make_user(session)
+    login(client)
+    r = client.get("/api/events/current")
+    assert r.status_code == 200
+    assert r.json() is None
+
+
+def test_current_braucht_login(client):
+    assert client.get("/api/events/current").status_code == 401
+
+
+def test_current_liefert_tage_bis_zum_event(client, session):
+    admin(client, session)
+    create(client, url="https://example.org/anmeldung")
+    r = client.get("/api/events/current").json()
+    assert r["title"] == "Stuttgart-Lauf"
+    assert r["days_left"] == 30
+    assert r["url"] == "https://example.org/anmeldung"
+
+
+def test_current_am_eventtag_null_tage(client, session):
+    admin(client, session)
+    create(client, event_date=in_days(0))
+    assert client.get("/api/events/current").json()["days_left"] == 0
+
+
+def test_current_versteckt_bis_sichtbar_ab(client, session):
+    admin(client, session)
+    create(client, visible_from=in_days(1))
+    assert client.get("/api/events/current").json() is None
+    create(client, title="Sichtbar", event_date=in_days(60), visible_from=in_days(0))
+    assert client.get("/api/events/current").json()["title"] == "Sichtbar"
+
+
+def test_current_ignoriert_vergangene_events(client, session):
+    admin(client, session)
+    create(client, event_date=in_days(-1))
+    assert client.get("/api/events/current").json() is None
+
+
+def test_current_nimmt_das_naechste_von_mehreren(client, session):
+    admin(client, session)
+    create(client, title="Später", event_date=in_days(90))
+    create(client, title="Bald", event_date=in_days(10))
+    assert client.get("/api/events/current").json()["title"] == "Bald"
+
+
+def test_admin_liste_aendern_loeschen(client, session):
+    admin(client, session)
+    ev = create(client)
+    create(client, title="Früher", event_date=in_days(5))
+    assert [e["title"] for e in client.get("/api/events").json()] == [
+        "Früher",
+        "Stuttgart-Lauf",
+    ]
+    r = client.patch(f"/api/events/{ev['id']}", json={"title": "33. Lauf", "url": None})
+    assert r.status_code == 200
+    assert r.json()["title"] == "33. Lauf"
+    assert r.json()["event_date"] == in_days(30)
+    assert client.delete(f"/api/events/{ev['id']}").status_code == 204
+    assert len(client.get("/api/events").json()) == 1
+    assert (
+        client.patch(f"/api/events/{ev['id']}", json={"title": "x"}).status_code == 404
+    )
+
+
+def test_patch_kann_link_und_sichtbar_ab_leeren(client, session):
+    admin(client, session)
+    ev = create(client, url="https://example.org", visible_from=in_days(-3))
+    r = client.patch(
+        f"/api/events/{ev['id']}", json={"url": None, "visible_from": None}
+    )
+    assert r.json()["url"] is None
+    assert r.json()["visible_from"] is None
+
+
+def test_nur_admins_verwalten(client, session):
+    make_user(session)
+    login(client)
+    body = {"title": "X", "event_date": in_days(3)}
+    assert client.post("/api/events", json=body).status_code == 403
+    assert client.get("/api/events").status_code == 403
+    assert client.delete("/api/events/1").status_code == 403
+
+
+def test_link_muss_http_sein(client, session):
+    admin(client, session)
+    for url in ("javascript:alert(1)", "example.org", "ftp://example.org"):
+        r = client.post(
+            "/api/events", json={"title": "X", "event_date": in_days(3), "url": url}
+        )
+        assert r.status_code == 422, url
+
+
+def test_leerer_link_und_leerer_titel(client, session):
+    admin(client, session)
+    ev = create(client, url="  ")
+    assert ev["url"] is None
+    r = client.post("/api/events", json={"title": "   ", "event_date": in_days(3)})
+    assert r.status_code == 422

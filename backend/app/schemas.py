@@ -5,7 +5,14 @@ from datetime import time as time_type
 
 from pydantic import BaseModel, Field, field_validator
 
-from .models import AddOn, Category, CategoryElevationChange, CategoryFactorChange, Season
+from .models import (
+    AddOn,
+    Category,
+    CategoryElevationChange,
+    CategoryFactorChange,
+    Event,
+    Season,
+)
 
 
 class Milestone(BaseModel):
@@ -364,3 +371,68 @@ class FeedPage(BaseModel):
 
 class FeedReactionIn(BaseModel):
     emoji: str
+
+
+def _clean_event_url(value: str | None) -> str | None:
+    """Empty means no link; anything else must be a plain web address — the
+    value ends up in an href."""
+    if value is None or not value.strip():
+        return None
+    value = value.strip()
+    if not value.lower().startswith(("http://", "https://")):
+        raise ValueError("Der Link muss mit http:// oder https:// beginnen")
+    return value
+
+
+def _clean_event_title(value: str) -> str:
+    value = value.strip()
+    if not value:
+        raise ValueError("Titel fehlt")
+    return value
+
+
+class EventCreate(BaseModel):
+    title: str = Field(max_length=80)
+    event_date: date_type
+    url: str | None = Field(default=None, max_length=500)
+    visible_from: date_type | None = None
+
+    _title = field_validator("title")(_clean_event_title)
+    _url = field_validator("url")(_clean_event_url)
+
+
+class EventPatch(BaseModel):
+    """Only fields that were sent are changed; url/visible_from may be sent as
+    null to clear them."""
+
+    title: str | None = Field(default=None, max_length=80)
+    event_date: date_type | None = None
+    url: str | None = Field(default=None, max_length=500)
+    visible_from: date_type | None = None
+
+    @field_validator("title")
+    @classmethod
+    def _title(cls, value: str | None) -> str | None:
+        return None if value is None else _clean_event_title(value)
+
+    _url = field_validator("url")(_clean_event_url)
+
+
+class EventOut(BaseModel):
+    id: int
+    title: str
+    event_date: date_type
+    url: str | None
+    visible_from: date_type | None
+    days_left: int  # negative once the day has passed
+
+    @classmethod
+    def from_event(cls, event: Event, today: date_type) -> "EventOut":
+        return cls(
+            id=event.id,
+            title=event.title,
+            event_date=event.event_date,
+            url=event.url,
+            visible_from=event.visible_from,
+            days_left=(event.event_date - today).days,
+        )

@@ -338,3 +338,15 @@ class ChallengeParticipant(SQLModel, table=True):
     challenge_id: int = Field(foreign_key="challenge.id", index=True)
     user_id: int = Field(foreign_key="user.id", index=True)
     joined_at: datetime = Field(default_factory=utcnow)
+
+
+class Event(SQLModel, table=True):
+    """A shared date the group counts down to (e.g. a city run). Shown as a bar
+    above the comparison from visible_from until the day itself."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    title: str
+    event_date: date_type = Field(index=True)
+    url: str | None = None  # sign-up page, http(s) only
+    visible_from: date_type | None = None  # None = visible right away
+    created_at: datetime = Field(default_factory=utcnow)

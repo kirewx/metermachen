@@ -19,6 +19,7 @@ from .routers import (
     categories,
     challenges,
     comparison,
+    events,
     feed,
     invites,
     seasons,
@@ -53,6 +54,7 @@ app.include_router(bets_router.points_router)
 app.include_router(categories.router)
 app.include_router(challenges.router)
 app.include_router(comparison.router)
+app.include_router(events.router)
 app.include_router(feed.router)
 app.include_router(invites.router)
 app.include_router(seasons.router)
