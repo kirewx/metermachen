@@ -14,6 +14,7 @@ import { useUnitMode } from '../components/comparison/unit'
 import { usePeriodMode } from '../components/comparison/usePeriodMode'
 import { useStoredChoice } from '../components/comparison/useStoredChoice'
 import WarmupArchiv from '../components/comparison/WarmupArchiv'
+import EventCountdown from '../components/ui/EventCountdown'
 import Icon from '../components/ui/Icon'
 import { aktiveSeason, saisonLabel } from '../components/ui/season'
 import { useToast } from '../components/ui/Toast'
@@ -159,6 +160,7 @@ export default function Vergleich() {
 
   return (
     <div className="space-y-4">
+      <EventCountdown />
       <div className="flex flex-wrap items-end gap-2">
         {ANSICHTEN.map((a) => (
           <button

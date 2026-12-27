@@ -477,6 +477,46 @@ export type ChallengeInput = {
   seeding_days?: number
 }
 
+/** A date the group counts down to. `days_left` is 0 on the day, negative after. */
+export type AppEvent = {
+  id: number
+  title: string
+  event_date: string
+  url: string | null
+  visible_from: string | null
+  days_left: number
+}
+export type AppEventInput = {
+  title: string
+  event_date: string
+  url?: string | null
+  visible_from?: string | null
+}
+export type WrapLongest = {
+  category: string
+  date: string
+  km: number | null
+  minutes: number | null
+}
+/** Season recap ("Rückblick"): only a person's own, only positive numbers. */
+export type Wrap = {
+  year: number
+  label: string
+  total_mm: number
+  total_km: number
+  total_elevation_m: number
+  activity_count: number
+  active_days: number
+  best_week: { start: string; mm: number } | null
+  longest_distance: WrapLongest | null
+  longest_duration: WrapLongest | null
+  categories: { name: string; color: string; mm: number }[]
+  achievements_count: number
+  achievement_emojis: string[]
+  milestones: { km: number; label: string }[]
+  challenges: { title: string; period_end: string; won: boolean }[]
+}
+
 /** Fehler mit HTTP-Status, damit Aufrufer 401 (Session weg) von Netz-/Serverfehlern trennen können. */
 export class ApiError extends Error {
   status: number
@@ -663,6 +703,15 @@ export const api = {
     request<FeedReaction[]>(`/api/feed/${eventId}/reactions`, post({ emoji })),
   feedUnseen: () => request<{ has_new: boolean }>('/api/feed/unseen'),
   markFeedSeen: () => request<void>('/api/feed/seen', { method: 'POST' }),
+  currentEvent: () => request<AppEvent | null>('/api/events/current'),
+  events: () => request<AppEvent[]>('/api/events'),
+  createEvent: (b: AppEventInput) => request<AppEvent>('/api/events', post(b)),
+  patchEvent: (id: number, b: Partial<AppEventInput>) =>
+    request<AppEvent>(`/api/events/${id}`, patch(b)),
+  deleteEvent: (id: number) => request<void>(`/api/events/${id}`, { method: 'DELETE' }),
+  wrap: (year: number) => request<Wrap>(`/api/wrap/${year}`),
+  releaseWrap: () => request<{ released: boolean }>('/api/wrap/release', { method: 'POST' }),
+  unreleaseWrap: () => request<{ released: boolean }>('/api/wrap/release', { method: 'DELETE' }),
   togetherSuggestions: () => request<Suggestion[]>('/api/together/suggestions'),
   togetherConfirm: (participantId: number, activityId?: number) =>
     request<void>(

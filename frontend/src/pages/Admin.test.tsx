@@ -19,6 +19,7 @@ vi.mock('../api/client', () => ({
     createFactorChange: (...a: unknown[]) => createFactorChange(...a),
     deleteFactorChange: (...a: unknown[]) => deleteFactorChange(...a),
     seasons: vi.fn().mockResolvedValue([]),
+    events: vi.fn().mockResolvedValue([]),
     listInvites: vi.fn().mockResolvedValue([]),
     me: vi.fn().mockResolvedValue({
       id: 1, username: 'chef', display_name: 'Chef', avatar: 'icon:laufen', is_admin: true,

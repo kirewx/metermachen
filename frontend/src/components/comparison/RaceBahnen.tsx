@@ -59,7 +59,7 @@ function DeinStand({ ich, users, mode, anteil }: StandProps) {
 
 export default function RaceBahnen({ data, mode = 'mm' }: { data: Comparison; mode?: UnitMode }) {
   const monthly = data.month != null
-  const { data: me } = useQuery({ queryKey: ['me'], queryFn: api.me })
+  const { data: me } = useQuery({ queryKey: ['me'], queryFn: () => api.me() })
   const { data: lastSeen } = useQuery({
     queryKey: ['comparison-last-seen', data.year],
     queryFn: () => api.lastSeenComparison(data.year),
