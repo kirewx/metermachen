@@ -16,6 +16,7 @@ import MyMeters from './pages/MyMeters'
 import PasswortReset from './pages/PasswortReset'
 import Profil from './pages/Profil'
 import Regeln from './pages/Regeln'
+import Rueckblick from './pages/Rueckblick'
 import Vergleich from './pages/Vergleich'
 import Wetten from './pages/Wetten'
 
@@ -91,6 +92,8 @@ export default function App() {
   if (addons === undefined) return <p className="p-8 text-ink-mute">Lade…</p>
   return (
     <Routes>
+      {/* Full-screen story, without the app chrome. */}
+      <Route path="/rueckblick" element={<Rueckblick />} />
       <Route element={<Layout me={me} />}>
         <Route path="/" element={<Vergleich />} />
         <Route path="/feed" element={<Feed />} />

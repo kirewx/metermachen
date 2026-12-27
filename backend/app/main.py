@@ -19,12 +19,14 @@ from .routers import (
     categories,
     challenges,
     comparison,
+    events,
     feed,
     invites,
     seasons,
     strava_router,
     together,
     users,
+    wrap,
 )
 from .seed import seed_all
 
@@ -53,11 +55,13 @@ app.include_router(bets_router.points_router)
 app.include_router(categories.router)
 app.include_router(challenges.router)
 app.include_router(comparison.router)
+app.include_router(events.router)
 app.include_router(feed.router)
 app.include_router(invites.router)
 app.include_router(seasons.router)
 app.include_router(strava_router.router)
 app.include_router(together.router)
+app.include_router(wrap.router)
 app.include_router(users.router)
 
 

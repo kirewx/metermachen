@@ -1,7 +1,7 @@
 from sqlmodel import select
 
 from app.models import AddOn, Category, Season, User
-from app.seed import seed_all
+from app.seed import KNOWN_ADDONS, seed_all
 
 
 def test_seed_creates_admin_categories_season(session):
@@ -59,7 +59,7 @@ def test_seed_is_idempotent(session):
     assert len(session.exec(select(User)).all()) == 1
     assert len(session.exec(select(Category)).all()) == 7
     assert len(session.exec(select(Season)).all()) == 1
-    assert len(session.exec(select(AddOn)).all()) == 4
+    assert len(session.exec(select(AddOn)).all()) == len(KNOWN_ADDONS) == 5
 
 
 def test_seed_registers_blackboard_addon_scheduled(session):

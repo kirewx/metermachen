@@ -30,6 +30,8 @@ vi.mock('../api/client', () => ({
     lastSeenComparison: vi.fn().mockResolvedValue(null),
     markComparisonSeen: vi.fn(),
     challenges: vi.fn().mockResolvedValue([]),
+    me: vi.fn().mockResolvedValue({ id: 99, username: 'gast', display_name: 'Gast', avatar: 'icon:laufen', is_admin: false }),
+    currentEvent: vi.fn().mockResolvedValue(null),
   },
 }))
 vi.mock('../components/comparison/WarmupArchiv', () => ({

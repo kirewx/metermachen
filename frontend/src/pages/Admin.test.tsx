@@ -1,11 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { MemoryRouter } from 'react-router-dom'
 import Admin from './Admin'
 
 const patchCategory = vi.fn().mockResolvedValue({})
 const createFactorChange = vi.fn().mockResolvedValue({})
 const deleteFactorChange = vi.fn().mockResolvedValue(undefined)
+const createEvent = vi.fn().mockResolvedValue({})
+const patchEvent = vi.fn().mockResolvedValue({})
 
 vi.mock('../api/client', () => ({
   api: {
@@ -19,6 +22,18 @@ vi.mock('../api/client', () => ({
     createFactorChange: (...a: unknown[]) => createFactorChange(...a),
     deleteFactorChange: (...a: unknown[]) => deleteFactorChange(...a),
     seasons: vi.fn().mockResolvedValue([]),
+    events: vi.fn().mockResolvedValue([
+      { id: 5, title: 'Stuttgart-Lauf', event_date: '2027-06-06', url: 'https://example.org',
+        visible_from: null, team_name: 'MeterMacher', discount_code: 'MM27', days_left: 161,
+        signed_up: false,
+        signups: [
+          { user_id: 1, display_name: 'Chef', avatar: 'icon:laufen' },
+          { user_id: 2, display_name: 'Lisa', avatar: 'icon:rad' },
+        ] },
+    ]),
+    createEvent: (...a: unknown[]) => createEvent(...a),
+    patchEvent: (...a: unknown[]) => patchEvent(...a),
+    deleteEvent: vi.fn().mockResolvedValue(undefined),
     listInvites: vi.fn().mockResolvedValue([]),
     me: vi.fn().mockResolvedValue({
       id: 1, username: 'chef', display_name: 'Chef', avatar: 'icon:laufen', is_admin: true,
@@ -47,7 +62,9 @@ function renderAdmin() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={qc}>
-      <Admin />
+      <MemoryRouter>
+        <Admin />
+      </MemoryRouter>
     </QueryClientProvider>,
   )
 }
@@ -56,6 +73,8 @@ beforeEach(() => {
   patchCategory.mockClear()
   createFactorChange.mockClear()
   deleteFactorChange.mockClear()
+  createEvent.mockClear()
+  patchEvent.mockClear()
 })
 
 describe('Admin Mitglieder', () => {
@@ -116,5 +135,84 @@ describe('Admin hidden achievements', () => {
     expect(s.getByText('noch niemand')).toBeInTheDocument()
     expect(s.getByText('Hattrick')).toBeInTheDocument()
     expect(s.getByText(/Lisa · 2\.8\.2026/)).toBeInTheDocument()
+  })
+})
+
+describe('Admin Events', () => {
+  // Other admin sections have a "Titel" field and a "Speichern" button too.
+  const abschnitt = async () =>
+    within((await screen.findByText('Stuttgart-Lauf')).closest('section')!)
+
+  it('zeigt Team, Code und die Zahl der Anmeldungen', async () => {
+    renderAdmin()
+    const zeile = (await screen.findByText('Stuttgart-Lauf')).closest('div')!
+    expect(zeile).toHaveTextContent('2 angemeldet')
+    expect(zeile).toHaveTextContent('Team MeterMacher')
+    expect(zeile).toHaveTextContent('Code MM27')
+  })
+
+  it('legt ein Event mit Teamname und Rabattcode an', async () => {
+    renderAdmin()
+    const s = await abschnitt()
+    fireEvent.change(s.getByLabelText('Titel'), { target: { value: 'Silvesterlauf' } })
+    fireEvent.change(s.getByLabelText('Datum'), { target: { value: '2027-12-31' } })
+    fireEvent.change(s.getByLabelText('Teamname (optional)'), { target: { value: 'MM' } })
+    fireEvent.change(s.getByLabelText('Rabattcode (optional)'), { target: { value: 'X1' } })
+    fireEvent.click(s.getByRole('button', { name: 'Event anlegen' }))
+    await waitFor(() =>
+      expect(createEvent).toHaveBeenCalledWith({
+        title: 'Silvesterlauf', event_date: '2027-12-31', url: null, visible_from: null,
+        team_name: 'MM', discount_code: 'X1',
+      }),
+    )
+    expect(patchEvent).not.toHaveBeenCalled()
+  })
+
+  it('lässt beim Anlegen kein Datum vor heute zu', async () => {
+    renderAdmin()
+    const s = await abschnitt()
+    expect(s.getByLabelText('Datum')).toHaveAttribute(
+      'min',
+      new Date().toISOString().slice(0, 10),
+    )
+  })
+
+  it('lädt ein Event zum Bearbeiten ins Formular und speichert per PATCH', async () => {
+    renderAdmin()
+    const s = await abschnitt()
+    fireEvent.click(s.getByRole('button', { name: 'Stuttgart-Lauf bearbeiten' }))
+    expect(s.getByLabelText('Titel')).toHaveValue('Stuttgart-Lauf')
+    expect(s.getByLabelText('Rabattcode (optional)')).toHaveValue('MM27')
+    // An old event must stay editable, so no lower bound while editing.
+    expect(s.getByLabelText('Datum')).not.toHaveAttribute('min')
+    fireEvent.change(s.getByLabelText('Rabattcode (optional)'), { target: { value: '' } })
+    fireEvent.click(s.getByRole('button', { name: 'Speichern' }))
+    await waitFor(() =>
+      expect(patchEvent).toHaveBeenCalledWith(5, {
+        title: 'Stuttgart-Lauf', event_date: '2027-06-06', url: 'https://example.org',
+        visible_from: null, team_name: 'MeterMacher', discount_code: null,
+      }),
+    )
+    expect(createEvent).not.toHaveBeenCalled()
+  })
+
+  it('bricht das Bearbeiten ab und leert das Formular', async () => {
+    renderAdmin()
+    const s = await abschnitt()
+    fireEvent.click(s.getByRole('button', { name: 'Stuttgart-Lauf bearbeiten' }))
+    fireEvent.click(s.getByRole('button', { name: 'Abbrechen' }))
+    expect(s.getByLabelText('Titel')).toHaveValue('')
+    expect(s.getByRole('button', { name: 'Event anlegen' })).toBeInTheDocument()
+  })
+})
+
+describe('Admin Saison-Rückblick', () => {
+  it('bietet die Vorschau und die Freigabe für alle an', async () => {
+    renderAdmin()
+    expect(await screen.findByRole('link', { name: 'Vorschau öffnen' })).toHaveAttribute(
+      'href',
+      '/rueckblick',
+    )
+    expect(screen.getByRole('button', { name: 'Für alle freigeben' })).toBeInTheDocument()
   })
 })

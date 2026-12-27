@@ -8,11 +8,14 @@ import RaceBahnen from './RaceBahnen'
 
 vi.mock('../../api/client', () => ({
   api: {
+    // Default: someone who is not in the race, so "Dein Stand" stays hidden.
+    me: vi.fn().mockResolvedValue({ id: 99, username: 'gast', display_name: 'Gast', avatar: 'icon:laufen', is_admin: false }),
     lastSeenComparison: vi.fn().mockResolvedValue({
       seen_at: '2020-01-01T00:00:00Z',
       entries: [{ user_id: 1, scaled_km: 100, rank: 1 }],
     }),
     markComparisonSeen: vi.fn().mockResolvedValue({ seen_at: '2020-01-01T00:00:00Z', entries: [] }),
+    currentEvent: vi.fn().mockResolvedValue(null),
   },
 }))
 
@@ -136,5 +139,89 @@ describe('RaceBahnen Monatsmodus', () => {
     renderRace('mm', zero)
     expect(screen.getAllByText('–')).toHaveLength(2)
     expect(screen.queryByText('1')).toBeNull()
+  })
+})
+
+describe('RaceBahnen am Handy', () => {
+  const dreier = {
+    ...data,
+    users: [
+      ...data.users,
+      { ...data.users[1], user_id: 3, display_name: 'Tobi', rank: 3, total_scaled_km: 40, total_real_km: 10 },
+    ],
+  } as Comparison
+  const alsUser = (id: number) =>
+    vi.mocked(api.me).mockResolvedValue({
+      id, username: 'x', display_name: 'X', avatar: 'icon:laufen', is_admin: false,
+    })
+
+  it('erzwingt keine Mindestbreite und keinen seitlichen Scroll-Container', () => {
+    const { container } = renderRace('mm', dreier)
+    expect(container.querySelector('[class*="overflow-x-auto"]')).toBeNull()
+    expect(container.querySelector('[class*="min-w-["]')).toBeNull()
+  })
+
+  it('zeigt "Dein Stand" mit Platz und Abstand zu Platz 1', async () => {
+    alsUser(2)
+    renderRace('mm', dreier)
+    const stand = await screen.findByRole('region', { name: 'Dein Stand' })
+    expect(stand).toHaveTextContent('111')
+    expect(stand).toHaveTextContent('Platz 2 von 3')
+    expect(stand).toHaveTextContent('189 MM bis Platz 1')
+  })
+
+  it('zeigt der führenden Person ihren Vorsprung', async () => {
+    alsUser(1)
+    renderRace('mm', dreier)
+    const stand = await screen.findByRole('region', { name: 'Dein Stand' })
+    expect(stand).toHaveTextContent('Platz 1 von 3')
+    expect(stand).toHaveTextContent('189 MM Vorsprung')
+  })
+
+  it('zeigt "Dein Stand" nicht, wenn man nicht im Rennen ist', async () => {
+    alsUser(99)
+    renderRace('mm', dreier)
+    await waitFor(() => expect(api.me).toHaveBeenCalled())
+    expect(screen.queryByRole('region', { name: 'Dein Stand' })).toBeNull()
+  })
+
+  it('markiert die eigene Zeile', async () => {
+    alsUser(2)
+    renderRace('mm', dreier)
+    await screen.findByRole('region', { name: 'Dein Stand' })
+    expect(screen.getByLabelText('Profil von Mara')).toHaveAttribute('aria-current', 'true')
+    expect(screen.getByLabelText('Profil von Erik')).not.toHaveAttribute('aria-current')
+  })
+})
+
+describe('RaceBahnen Event-Anmeldung', () => {
+  const event = {
+    id: 1, title: 'Stuttgart-Lauf', event_date: '2027-05-30', url: null, visible_from: null,
+    team_name: null, discount_code: null, days_left: 12, signed_up: false,
+    signups: [{ user_id: 2, display_name: 'Mara', avatar: 'icon:rad' }],
+  }
+
+  it('gibt Angemeldeten einen Ring und nennt das Event im Label', async () => {
+    vi.mocked(api.currentEvent).mockResolvedValue(event)
+    renderRace()
+    const mara = await screen.findByLabelText('Profil von Mara, angemeldet zum Stuttgart-Lauf')
+    expect(mara.querySelector('.ring-accent')).not.toBeNull()
+    const erik = screen.getByLabelText('Profil von Erik')
+    expect(erik.querySelector('.ring-accent')).toBeNull()
+  })
+
+  it('zeigt den Ring auch in der Monatsansicht', async () => {
+    vi.mocked(api.currentEvent).mockResolvedValue(event)
+    renderRace('mm', { ...data, month: '2026-09' } as Comparison)
+    const mara = await screen.findByLabelText('Profil von Mara, angemeldet zum Stuttgart-Lauf')
+    expect(mara.querySelector('.ring-accent')).not.toBeNull()
+  })
+
+  it('zeigt ohne Event keinen Ring', async () => {
+    vi.mocked(api.currentEvent).mockResolvedValue(null)
+    const { container } = renderRace()
+    await waitFor(() => expect(api.currentEvent).toHaveBeenCalled())
+    expect(container.querySelector('.ring-accent')).toBeNull()
+    expect(screen.getByLabelText('Profil von Mara')).toBeInTheDocument()
   })
 })

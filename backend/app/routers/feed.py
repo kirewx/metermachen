@@ -9,6 +9,7 @@ from ..schemas import FeedEventOut, FeedPage, FeedReactionIn, FeedReactionOut
 from ..services import together
 from ..services.achievements import ensure_monatssieger
 from ..services.feed import REACTION_EMOJIS, ensure_recaps
+from .wrap import released as wrap_released
 
 router = APIRouter(prefix="/api/feed", tags=["feed"])
 
@@ -72,6 +73,8 @@ def feed_page(
     stmt = select(FeedEvent).where(FeedEvent.season_year == year)
     if not together.enabled(session):  # Add-on aus: keine together-Events
         stmt = stmt.where(FeedEvent.type != "together")
+    if not wrap_released(session):  # announcement without a recap behind it
+        stmt = stmt.where(FeedEvent.type != "wrap_release")
     if before is not None:
         stmt = stmt.where(FeedEvent.id < before)
     events = session.exec(
@@ -92,6 +95,8 @@ def feed_unseen(
     stmt = select(FeedEvent)
     if not together.enabled(session):  # wie feed_page: unsichtbare Events zählen nicht
         stmt = stmt.where(FeedEvent.type != "together")
+    if not wrap_released(session):  # hidden in feed_page too
+        stmt = stmt.where(FeedEvent.type != "wrap_release")
     newest = session.exec(
         stmt.order_by(FeedEvent.created_at.desc()).limit(1)  # type: ignore[attr-defined]
     ).first()

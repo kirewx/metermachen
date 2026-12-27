@@ -177,7 +177,6 @@ export default function ChallengeRennen({ ch, today = new Date() }: { ch: Challe
                   style={{
                     width: pct(s.value),
                     background: `linear-gradient(90deg, transparent, ${farbe})`,
-                    boxShadow: fuehrt ? `0 0 14px ${farbe}` : `0 0 6px ${farbe}55`,
                   }}
                 />
                 {ziel !== null && (

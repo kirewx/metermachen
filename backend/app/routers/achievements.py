@@ -6,6 +6,7 @@ Sportarten. Die Zuordnung Kategorie -> Sport-Bucket läuft über drei Signale
 oder bei selbst angelegten Kategorien greift.
 """
 
+import json
 from collections import defaultdict
 from datetime import date as date_type
 from datetime import datetime
@@ -26,6 +27,7 @@ from ..services.achievements import (
     FRUEHSTARTER_ZIEL_MM,
     HIDDEN_DEFS,
     LAUF,
+    MAX_SHOWCASED,
     MM_CLUB_DEFS,
     MONATSSIEGER_PREFIX,
     RAD,
@@ -48,6 +50,8 @@ from ..services.achievements import (
     warmup_mm,
     zeit_key,
     zeit_pro_kategorie,
+    showcase_info,
+    showcased_emoji_unlocks,
 )
 from ..services import together
 from ..services.factors import FactorResolver
@@ -553,6 +557,12 @@ def patch_showcase(
     ).first()
     if ul is None:
         raise HTTPException(status_code=404)
+    if data.showcased and not ul.showcased:
+        has_emoji = showcase_info(ul.key, json.loads(ul.context_json or "{}")) is not None
+        if has_emoji and len(showcased_emoji_unlocks(session, user.id)) >= MAX_SHOWCASED:
+            raise HTTPException(
+                status_code=409, detail="Du kannst höchstens drei Abzeichen ausrüsten."
+            )
     ul.showcased = data.showcased
     session.add(ul)
     session.commit()

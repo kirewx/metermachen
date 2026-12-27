@@ -338,3 +338,29 @@ class ChallengeParticipant(SQLModel, table=True):
     challenge_id: int = Field(foreign_key="challenge.id", index=True)
     user_id: int = Field(foreign_key="user.id", index=True)
     joined_at: datetime = Field(default_factory=utcnow)
+
+
+class Event(SQLModel, table=True):
+    """A shared date the group counts down to (e.g. a city run). Shown as a bar
+    above the comparison from visible_from until the day itself."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    title: str
+    event_date: date_type = Field(index=True)
+    url: str | None = None  # sign-up page, http(s) only
+    visible_from: date_type | None = None  # None = visible right away
+    team_name: str | None = None  # the group's team with the organiser
+    discount_code: str | None = None  # shown to every logged-in member
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class EventSignup(SQLModel, table=True):
+    """A member's own word that they signed up with the organiser; the app
+    does not check it."""
+
+    __table_args__ = (UniqueConstraint("event_id", "user_id", name="uq_event_signup"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    event_id: int = Field(foreign_key="event.id", index=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    created_at: datetime = Field(default_factory=utcnow)

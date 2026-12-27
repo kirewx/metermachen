@@ -7,7 +7,15 @@ from sqlmodel import Session, select
 
 from .. import auth, config
 from ..deps import get_current_user, get_session, require_admin
-from ..models import Activity, Invite, StravaConnection, StravaIgnored, User, utcnow
+from ..models import (
+    Activity,
+    EventSignup,
+    Invite,
+    StravaConnection,
+    StravaIgnored,
+    User,
+    utcnow,
+)
 from ..schemas import ActivityOut
 from ..services import activity_delete, together
 from ..services.factors import FactorResolver
@@ -221,5 +229,9 @@ def delete_user(
     ).all():
         inv.used_by_user_id = None
         session.add(inv)
+    for signup in session.exec(
+        select(EventSignup).where(EventSignup.user_id == user.id)
+    ).all():
+        session.delete(signup)
     session.delete(user)
     session.commit()

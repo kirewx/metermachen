@@ -334,12 +334,68 @@ def _existing_keys(session: Session, user_id: int) -> set[str]:
     return set(rows)
 
 
+# Nobody wears more than three badges next to their name.
+MAX_SHOWCASED = 3
+
+
+def wearable_badges(session: Session, unlocks: list[AchievementUnlock]) -> list[tuple]:
+    """Those of the given unlocks that are shown next to a name, each with its
+    (emoji, title, description). Tiers carry no emoji and never are. Together
+    badges are left out while the `together` add-on is off: the profile hides
+    them then, so nobody could take one off to make room for another."""
+    from . import together  # function-level: together kennt achievements.check_unlocks
+
+    together_on = together.enabled(session)
+    out = []
+    for ul in unlocks:
+        if not together_on and ul.key.startswith("together_"):
+            continue
+        info = showcase_info(ul.key, json.loads(ul.context_json or "{}"))
+        if info is not None:
+            out.append((ul, info))
+    return out
+
+
+def showcased_emoji_unlocks(session: Session, user_id: int) -> list[AchievementUnlock]:
+    """The badges a person wears, oldest first (see wearable_badges)."""
+    rows = session.exec(
+        select(AchievementUnlock)
+        .where(
+            AchievementUnlock.user_id == user_id,
+            AchievementUnlock.showcased == True,  # noqa: E712
+        )
+        .order_by(AchievementUnlock.unlocked_at, AchievementUnlock.id)
+    ).all()
+    return [ul for ul, _info in wearable_badges(session, list(rows))]
+
+
+def enforce_showcase_limit(session: Session) -> None:
+    """Startup clean-up for data from before the limit: everyone keeps the three
+    most recently unlocked badges on, older ones are taken off. Idempotent."""
+    user_ids = session.exec(select(AchievementUnlock.user_id).distinct()).all()
+    changed = False
+    for user_id in user_ids:
+        worn = showcased_emoji_unlocks(session, user_id)
+        for ul in worn[:-MAX_SHOWCASED]:
+            ul.showcased = False
+            session.add(ul)
+            changed = True
+    if changed:
+        session.commit()
+
+
 def _unlock(
     session: Session, user_id: int, key: str, context: dict | None = None,
     unlocked_at: datetime | None = None,
 ) -> bool:
     """Insert-or-ignore: Race (Webhook + Seitenaufruf) fängt der Unique-Constraint ab."""
     ul = AchievementUnlock(user_id=user_id, key=key, context_json=json.dumps(context or {}))
+    # A new badge is put on only while a slot is free; a full set stays as chosen.
+    if (
+        showcase_info(key, context) is not None
+        and len(showcased_emoji_unlocks(session, user_id)) >= MAX_SHOWCASED
+    ):
+        ul.showcased = False
     if unlocked_at is not None:
         ul.unlocked_at = unlocked_at.astimezone(timezone.utc)
     session.add(ul)

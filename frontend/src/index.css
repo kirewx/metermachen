@@ -20,19 +20,19 @@
 }
 
 .dark {
-  /* Neon Night */
-  --t-surface: #050508;
-  --t-card: #0a0f12;
-  --t-line: rgba(0, 229, 255, 0.3);
+  /* Neon, aufgeräumt: Schwarz + Cyan ohne Glow, Haarlinien statt Cyan-Rahmen */
+  --t-surface: #06080a;
+  --t-card: #0e1317;
+  --t-line: rgba(255, 255, 255, 0.07);
   --t-accent: #00e5ff;
   --t-accent-ink: #001014;
   --t-ink: #f2fbfd;
-  --t-ink-soft: #bfeef7;
-  --t-ink-mute: #5a8a96;
+  --t-ink-soft: #a9c3ca;
+  --t-ink-mute: #5e7a83;
   --t-danger: #ff5470;
-  --t-glow: 0 0 14px rgba(0, 229, 255, 0.35);
-  --t-glow-strong: 0 0 18px rgba(0, 229, 255, 0.6);
-  --t-ink-tech: #3d6470;
+  --t-glow: 0 0 0 transparent;
+  --t-glow-strong: 0 0 0 transparent;
+  --t-ink-tech: #4a646c;
 }
 
 @theme inline {
@@ -58,15 +58,14 @@ body {
   font-family: var(--font-body);
 }
 
+/* Kurze Bestätigung nach dem Speichern: der Rahmen leuchtet einmal in der Akzentfarbe auf. */
 @keyframes glow-puls {
-  0% {
-    box-shadow: var(--t-glow);
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 transparent;
   }
   35% {
-    box-shadow: 0 0 26px var(--t-accent);
-  }
-  100% {
-    box-shadow: var(--t-glow);
+    box-shadow: 0 0 0 2px var(--t-accent);
   }
 }
 .glow-puls {
@@ -82,14 +81,9 @@ body {
   animation: balken-wachsen 0.8s ease-out;
 }
 
-/* Dezentes HUD-Grid als Flächen-Textur */
+/* Das HUD-Raster gehört zum alten Look; die Klasse bleibt, rendert aber nichts. */
 .hud-grid {
-  background-image:
-    linear-gradient(var(--t-line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--t-line) 1px, transparent 1px);
-  background-size: 44px 44px;
-  background-position: center;
-  opacity: 0.06;
+  display: none;
 }
 
 @keyframes reihe-rein {

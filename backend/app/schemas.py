@@ -5,7 +5,15 @@ from datetime import time as time_type
 
 from pydantic import BaseModel, Field, field_validator
 
-from .models import AddOn, Category, CategoryElevationChange, CategoryFactorChange, Season
+from .models import (
+    AddOn,
+    Category,
+    CategoryElevationChange,
+    CategoryFactorChange,
+    Event,
+    Season,
+    User,
+)
 
 
 class Milestone(BaseModel):
@@ -364,3 +372,152 @@ class FeedPage(BaseModel):
 
 class FeedReactionIn(BaseModel):
     emoji: str
+
+
+def _clean_event_url(value: str | None) -> str | None:
+    """Empty means no link; anything else must be a plain web address — the
+    value ends up in an href."""
+    if value is None or not value.strip():
+        return None
+    value = value.strip()
+    if not value.lower().startswith(("http://", "https://")):
+        raise ValueError("Der Link muss mit http:// oder https:// beginnen")
+    return value
+
+
+def _clean_event_title(value: str) -> str:
+    value = value.strip()
+    if not value:
+        raise ValueError("Titel fehlt")
+    return value
+
+
+def _clean_event_text(value: str | None) -> str | None:
+    """Team name and discount code: trimmed, empty means none."""
+    if value is None or not value.strip():
+        return None
+    return value.strip()
+
+
+class EventCreate(BaseModel):
+    title: str = Field(max_length=80)
+    event_date: date_type
+    url: str | None = Field(default=None, max_length=500)
+    visible_from: date_type | None = None
+    team_name: str | None = Field(default=None, max_length=60)
+    discount_code: str | None = Field(default=None, max_length=40)
+
+    _title = field_validator("title")(_clean_event_title)
+    _url = field_validator("url")(_clean_event_url)
+    _text = field_validator("team_name", "discount_code")(_clean_event_text)
+
+
+class EventPatch(BaseModel):
+    """Only fields that were sent are changed; url, visible_from, team_name and
+    discount_code may be sent as null to clear them."""
+
+    title: str | None = Field(default=None, max_length=80)
+    event_date: date_type | None = None
+    url: str | None = Field(default=None, max_length=500)
+    visible_from: date_type | None = None
+    team_name: str | None = Field(default=None, max_length=60)
+    discount_code: str | None = Field(default=None, max_length=40)
+
+    @field_validator("title")
+    @classmethod
+    def _title(cls, value: str | None) -> str | None:
+        return None if value is None else _clean_event_title(value)
+
+    _url = field_validator("url")(_clean_event_url)
+    _text = field_validator("team_name", "discount_code")(_clean_event_text)
+
+
+class EventSignupOut(BaseModel):
+    user_id: int
+    display_name: str
+    avatar: str
+
+
+class EventOut(BaseModel):
+    id: int
+    title: str
+    event_date: date_type
+    url: str | None
+    visible_from: date_type | None
+    team_name: str | None
+    discount_code: str | None
+    days_left: int  # negative once the day has passed
+    signups: list[EventSignupOut]  # active members, in sign-up order
+    signed_up: bool  # whether the asking member is among them
+
+    @classmethod
+    def from_event(
+        cls, event: Event, today: date_type, signups: list[User], viewer_id: int
+    ) -> "EventOut":
+        return cls(
+            id=event.id,
+            title=event.title,
+            event_date=event.event_date,
+            url=event.url,
+            visible_from=event.visible_from,
+            team_name=event.team_name,
+            discount_code=event.discount_code,
+            days_left=(event.event_date - today).days,
+            signups=[
+                EventSignupOut(
+                    user_id=u.id, display_name=u.display_name, avatar=u.avatar
+                )
+                for u in signups
+            ],
+            signed_up=any(u.id == viewer_id for u in signups),
+        )
+
+
+class WrapWeek(BaseModel):
+    start: date_type  # Monday
+    mm: float
+
+
+class WrapLongest(BaseModel):
+    category: str
+    date: date_type
+    km: float | None = None
+    minutes: int | None = None
+
+
+class WrapCategory(BaseModel):
+    name: str
+    color: str
+    mm: float
+
+
+class WrapMilestone(BaseModel):
+    km: float
+    label: str
+
+
+class WrapChallenge(BaseModel):
+    title: str
+    period_end: date_type
+    won: bool  # False = reached the goal without being the winner
+
+
+class WrapOut(BaseModel):
+    """Season recap of one person. Only their own, only positive numbers: no
+    rank, no gap, no comparison with others."""
+
+    year: int
+    label: str
+    total_mm: float
+    total_km: float
+    total_elevation_m: float
+    activity_count: int
+    active_days: int
+    best_week: WrapWeek | None
+    longest_distance: WrapLongest | None
+    longest_duration: WrapLongest | None
+    categories: list[WrapCategory]
+    achievements_count: int
+    achievement_emojis: list[str]
+    milestones: list[WrapMilestone]
+    challenges: list[WrapChallenge]

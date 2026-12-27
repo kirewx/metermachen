@@ -4,6 +4,7 @@ from sqlmodel import Session, select
 
 from . import auth
 from .models import AddOn, Category, Season, User
+from .services.achievements import enforce_showcase_limit
 from .services.factors import default_counts_elevation
 
 DEFAULT_CATEGORIES = [
@@ -49,6 +50,12 @@ KNOWN_ADDONS = [
         "description": "Gemeinsame Aktivitäten erkennen: Feed, Trainingspartner, Achievements.",
         "enabled": False,
     },
+    {
+        "key": "rueckblick",
+        "label": "Saison-Rückblick",
+        "description": "Persönlicher Rückblick auf die Saison für alle sichtbar.",
+        "enabled": False,  # the admin releases it with "Für alle freigeben"
+    },
 ]
 
 
@@ -78,3 +85,4 @@ def seed_all(session: Session, admin_user: str, admin_password: str, year: int) 
         if session.exec(select(AddOn).where(AddOn.key == spec["key"])).first() is None:
             session.add(AddOn(**spec))
     session.commit()
+    enforce_showcase_limit(session)
