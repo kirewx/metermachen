@@ -17,6 +17,7 @@ import SectionTitle from '../components/ui/SectionTitle'
 import Select from '../components/ui/Select'
 import StatValue from '../components/ui/StatValue'
 import { aktiveSeason, saisonLabel } from '../components/ui/season'
+import { useCurrentEvent } from '../components/ui/useCurrentEvent'
 
 /**
  * Profilseite eines Mitglieds: wer ist das für ein Sportler-Typ, wie sieht das
@@ -35,6 +36,7 @@ export default function Profil() {
 
   const { data: me } = useQuery({ queryKey: ['me'], queryFn: api.me })
   const { data: addons = [] } = useQuery({ queryKey: ['addons'], queryFn: () => api.addons() })
+  const { data: event } = useCurrentEvent()
   const { data, error } = useQuery({
     queryKey: ['comparison', year],
     queryFn: () => api.comparison(year),
@@ -77,6 +79,8 @@ export default function Profil() {
     me?.id === user.user_id &&
     (me.is_admin || addons.some((a) => a.key === 'rueckblick' && a.active))
 
+  const angemeldet = event?.signups.some((s) => s.user_id === user.user_id) ?? false
+
   const laengste = activities.reduce((m, a) => Math.max(m, a.scaled_km), 0)
   const schnitt = activities.length > 0 ? user.total_scaled_km / activities.length : 0
   const sportarten = [...user.by_category].sort((a, b) => b.scaled_km - a.scaled_km)
@@ -118,6 +122,11 @@ export default function Profil() {
               {typ.emoji} {typ.label.toUpperCase()}
             </p>
             <p className="text-sm text-ink-soft">{typ.satz}</p>
+            {angemeldet && event && (
+              <p className="mt-1.5 inline-block rounded-full border border-accent/50 px-2.5 py-0.5 text-xs font-bold text-accent">
+                Angemeldet: {event.title}
+              </p>
+            )}
           </div>
         </div>
 

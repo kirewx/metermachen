@@ -82,6 +82,7 @@ vi.mock('../api/client', () => ({
     ]),
     patchAchievement: vi.fn().mockResolvedValue({}),
     addons: vi.fn().mockResolvedValue([]),
+    currentEvent: vi.fn().mockResolvedValue(null),
     stravaStatus: vi.fn().mockResolvedValue({ enabled: false, connected: false }),
     patchMe: vi.fn(),
     logout: vi.fn().mockResolvedValue(undefined),
@@ -171,6 +172,34 @@ describe('Profilseite', () => {
     expect(screen.getByRole('button', { name: /wird getragen/ })).toBeInTheDocument()
     expect(await screen.findByLabelText('Anzeigename')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Logout/ })).toBeInTheDocument()
+  })
+})
+
+describe('Profilseite: Event-Anmeldung', () => {
+  const event = {
+    id: 1, title: 'Stuttgart-Lauf', event_date: '2027-05-30', url: null, visible_from: null,
+    team_name: null, discount_code: null, days_left: 12, signed_up: false,
+    signups: [{ user_id: 1, display_name: 'Kira', avatar: 'icon:laufen' }],
+  }
+
+  it('zeigt bei Angemeldeten den Hinweis mit dem Eventtitel', async () => {
+    vi.mocked(api.currentEvent).mockResolvedValue(event)
+    renderProfil('/profil/1?jahr=2026')
+    expect(await screen.findByText('Angemeldet: Stuttgart-Lauf')).toBeInTheDocument()
+  })
+
+  it('zeigt ihn nicht bei Personen, die nicht angemeldet sind', async () => {
+    vi.mocked(api.currentEvent).mockResolvedValue(event)
+    renderProfil('/profil/2?jahr=2026')
+    await screen.findByLabelText('Anzeigename')
+    expect(screen.queryByText(/Angemeldet:/)).toBeNull()
+  })
+
+  it('zeigt ihn nicht ohne aktuelles Event', async () => {
+    vi.mocked(api.currentEvent).mockResolvedValue(null)
+    renderProfil('/profil/1?jahr=2026')
+    await screen.findByText('Kira')
+    expect(screen.queryByText(/Angemeldet:/)).toBeNull()
   })
 })
 
