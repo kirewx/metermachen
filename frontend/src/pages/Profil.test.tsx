@@ -163,7 +163,9 @@ describe('Profilseite', () => {
 
   it('shows the own trophy room with toggles and the settings section', async () => {
     renderProfil('/profil/2?jahr=2026')
-    expect(await screen.findByText('Hattrick')).toBeInTheDocument()
+    // The worn badge shows twice: in its slot and on its achievement card.
+    expect(await screen.findAllByText('Hattrick')).toHaveLength(2)
+    expect(screen.getByRole('list', { name: 'Ausgerüstete Abzeichen' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /wird getragen/ })).toBeInTheDocument()
     expect(await screen.findByLabelText('Anzeigename')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Logout/ })).toBeInTheDocument()
