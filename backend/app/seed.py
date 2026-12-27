@@ -50,6 +50,12 @@ KNOWN_ADDONS = [
         "description": "Gemeinsame Aktivitäten erkennen: Feed, Trainingspartner, Achievements.",
         "enabled": False,
     },
+    {
+        "key": "rueckblick",
+        "label": "Saison-Rückblick",
+        "description": "Persönlicher Rückblick auf die Saison für alle sichtbar.",
+        "enabled": False,  # the admin releases it with "Für alle freigeben"
+    },
 ]
 
 

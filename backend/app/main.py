@@ -26,6 +26,7 @@ from .routers import (
     strava_router,
     together,
     users,
+    wrap,
 )
 from .seed import seed_all
 
@@ -60,6 +61,7 @@ app.include_router(invites.router)
 app.include_router(seasons.router)
 app.include_router(strava_router.router)
 app.include_router(together.router)
+app.include_router(wrap.router)
 app.include_router(users.router)
 
 

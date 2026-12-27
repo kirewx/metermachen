@@ -436,3 +436,53 @@ class EventOut(BaseModel):
             visible_from=event.visible_from,
             days_left=(event.event_date - today).days,
         )
+
+
+class WrapWeek(BaseModel):
+    start: date_type  # Monday
+    mm: float
+
+
+class WrapLongest(BaseModel):
+    category: str
+    date: date_type
+    km: float | None = None
+    minutes: int | None = None
+
+
+class WrapCategory(BaseModel):
+    name: str
+    color: str
+    mm: float
+
+
+class WrapMilestone(BaseModel):
+    km: float
+    label: str
+
+
+class WrapChallenge(BaseModel):
+    title: str
+    period_end: date_type
+    won: bool  # False = reached the goal without being the winner
+
+
+class WrapOut(BaseModel):
+    """Season recap of one person. Only their own, only positive numbers: no
+    rank, no gap, no comparison with others."""
+
+    year: int
+    label: str
+    total_mm: float
+    total_km: float
+    total_elevation_m: float
+    activity_count: int
+    active_days: int
+    best_week: WrapWeek | None
+    longest_distance: WrapLongest | None
+    longest_duration: WrapLongest | None
+    categories: list[WrapCategory]
+    achievements_count: int
+    achievement_emojis: list[str]
+    milestones: list[WrapMilestone]
+    challenges: list[WrapChallenge]
