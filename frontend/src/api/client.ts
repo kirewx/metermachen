@@ -479,19 +479,28 @@ export type ChallengeInput = {
 }
 
 /** A date the group counts down to. `days_left` is 0 on the day, negative after. */
+export type EventSignup = { user_id: number; display_name: string; avatar: string }
 export type AppEvent = {
   id: number
   title: string
   event_date: string
   url: string | null
   visible_from: string | null
+  team_name: string | null
+  discount_code: string | null
   days_left: number
+  /** Active members who say they signed up, in sign-up order. */
+  signups: EventSignup[]
+  /** Whether the logged-in member is among them. */
+  signed_up: boolean
 }
 export type AppEventInput = {
   title: string
   event_date: string
   url?: string | null
   visible_from?: string | null
+  team_name?: string | null
+  discount_code?: string | null
 }
 export type WrapLongest = {
   category: string
@@ -710,6 +719,9 @@ export const api = {
   patchEvent: (id: number, b: Partial<AppEventInput>) =>
     request<AppEvent>(`/api/events/${id}`, patch(b)),
   deleteEvent: (id: number) => request<void>(`/api/events/${id}`, { method: 'DELETE' }),
+  signUpEvent: (id: number) => request<AppEvent>(`/api/events/${id}/signup`, { method: 'PUT' }),
+  withdrawEvent: (id: number) =>
+    request<AppEvent>(`/api/events/${id}/signup`, { method: 'DELETE' }),
   wrap: (year: number) => request<Wrap>(`/api/wrap/${year}`),
   releaseWrap: () => request<{ released: boolean }>('/api/wrap/release', { method: 'POST' }),
   unreleaseWrap: () => request<{ released: boolean }>('/api/wrap/release', { method: 'DELETE' }),

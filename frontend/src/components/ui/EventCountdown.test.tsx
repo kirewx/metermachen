@@ -1,10 +1,15 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, type AppEvent } from '../../api/client'
 import EventCountdown from './EventCountdown'
 
-vi.mock('../../api/client', () => ({ api: { currentEvent: vi.fn() } }))
+const toast = vi.fn()
+vi.mock('../../api/client', () => ({
+  api: { currentEvent: vi.fn(), signUpEvent: vi.fn(), withdrawEvent: vi.fn() },
+}))
+vi.mock('./Toast', () => ({ useToast: () => toast }))
 
 const lauf: AppEvent = {
   id: 1,
@@ -12,21 +17,40 @@ const lauf: AppEvent = {
   event_date: '2027-05-30',
   url: 'https://example.org/anmeldung',
   visible_from: null,
+  team_name: null,
+  discount_code: null,
   days_left: 12,
+  signups: [],
+  signed_up: false,
 }
+
+const person = (id: number, name: string) => ({
+  user_id: id,
+  display_name: name,
+  avatar: 'icon:laufen',
+})
 
 function renderLeiste(event: AppEvent | null) {
   vi.mocked(api.currentEvent).mockResolvedValue(event)
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={qc}>
-      <EventCountdown />
+      <MemoryRouter>
+        <EventCountdown />
+      </MemoryRouter>
     </QueryClientProvider>,
   )
 }
 
+function mockClipboard(writeText: (text: string) => Promise<void>) {
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+}
+
 beforeEach(() => {
   vi.mocked(api.currentEvent).mockReset()
+  vi.mocked(api.signUpEvent).mockReset()
+  vi.mocked(api.withdrawEvent).mockReset()
+  toast.mockReset()
 })
 
 describe('EventCountdown', () => {
@@ -58,12 +82,110 @@ describe('EventCountdown', () => {
   it('zeigt ohne Link keinen Anmelden-Knopf', async () => {
     renderLeiste({ ...lauf, url: null })
     await screen.findByText('12')
-    expect(screen.queryByRole('link')).toBeNull()
+    expect(screen.queryByRole('link', { name: /Anmelden/ })).toBeNull()
   })
 
   it('rendert ohne Event nichts', async () => {
     const { container } = renderLeiste(null)
     await waitFor(() => expect(api.currentEvent).toHaveBeenCalled())
     expect(container).toBeEmptyDOMElement()
+  })
+})
+
+describe('EventCountdown: Team und Rabattcode', () => {
+  it('zeigt die Zeile nicht, wenn beides fehlt', async () => {
+    renderLeiste(lauf)
+    await screen.findByText('12')
+    expect(screen.queryByText(/Team:/)).toBeNull()
+    expect(screen.queryByText(/Code:/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Kopieren' })).toBeNull()
+  })
+
+  it('zeigt nur den Teil, der gesetzt ist', async () => {
+    renderLeiste({ ...lauf, team_name: 'MeterMacher' })
+    expect(await screen.findByText('MeterMacher')).toBeInTheDocument()
+    expect(screen.queryByText(/Code:/)).toBeNull()
+  })
+
+  it('zeigt Teamname und Rabattcode und kopiert den Code', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    mockClipboard(writeText)
+    renderLeiste({ ...lauf, team_name: 'MeterMacher', discount_code: 'MM27' })
+    expect(await screen.findByText('MeterMacher')).toBeInTheDocument()
+    expect(screen.getByText('MM27')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Kopieren' }))
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('Code kopiert', 'ok'))
+    expect(writeText).toHaveBeenCalledWith('MM27')
+  })
+
+  it('meldet, wenn das Kopieren nicht geht', async () => {
+    mockClipboard(vi.fn().mockRejectedValue(new Error('nein')))
+    renderLeiste({ ...lauf, discount_code: 'MM27' })
+    fireEvent.click(await screen.findByRole('button', { name: 'Kopieren' }))
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('Kopieren nicht möglich'))
+  })
+})
+
+describe('EventCountdown: Anmeldungen', () => {
+  it('zeigt ohne Anmeldungen "Noch niemand dabei"', async () => {
+    renderLeiste(lauf)
+    expect(await screen.findByText('Noch niemand dabei')).toBeInTheDocument()
+  })
+
+  it('zeigt die Angemeldeten mit Ring als Profil-Links und den Zähler', async () => {
+    renderLeiste({ ...lauf, signups: [person(1, 'Erik'), person(2, 'Mara')] })
+    expect(await screen.findByText('2 dabei')).toBeInTheDocument()
+    const erik = screen.getByRole('link', { name: 'Erik, angemeldet' })
+    expect(erik).toHaveAttribute('href', '/profil/1')
+    expect(erik.querySelector('.ring-accent')).not.toBeNull()
+    expect(screen.getByRole('link', { name: 'Mara, angemeldet' })).toBeInTheDocument()
+  })
+
+  it('zeigt höchstens acht Avatare und den Rest als +N', async () => {
+    const viele = Array.from({ length: 11 }, (_, i) => person(i + 1, `P${i + 1}`))
+    renderLeiste({ ...lauf, signups: viele })
+    expect(await screen.findByText('11 dabei')).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: /, angemeldet$/ })).toHaveLength(8)
+    expect(screen.getByText('+3')).toBeInTheDocument()
+  })
+
+  it('zeigt bei genau acht Anmeldungen kein +N', async () => {
+    const acht = Array.from({ length: 8 }, (_, i) => person(i + 1, `P${i + 1}`))
+    renderLeiste({ ...lauf, signups: acht })
+    await screen.findByText('8 dabei')
+    expect(screen.queryByText(/^\+\d/)).toBeNull()
+  })
+
+  it('meldet an und zeigt danach den neuen Stand', async () => {
+    vi.mocked(api.signUpEvent).mockResolvedValue({
+      ...lauf,
+      signed_up: true,
+      signups: [person(2, 'Mara')],
+    })
+    renderLeiste(lauf)
+    const knopf = await screen.findByRole('button', { name: 'Ich bin angemeldet' })
+    expect(knopf).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(knopf)
+    const an = await screen.findByRole('button', { name: 'Angemeldet ✓' })
+    expect(an).toHaveAttribute('aria-pressed', 'true')
+    expect(api.signUpEvent).toHaveBeenCalledWith(1)
+    expect(screen.getByText('1 dabei')).toBeInTheDocument()
+  })
+
+  it('nimmt die Anmeldung zurück', async () => {
+    vi.mocked(api.withdrawEvent).mockResolvedValue(lauf)
+    renderLeiste({ ...lauf, signed_up: true, signups: [person(2, 'Mara')] })
+    fireEvent.click(await screen.findByRole('button', { name: 'Angemeldet ✓' }))
+    expect(await screen.findByRole('button', { name: 'Ich bin angemeldet' })).toBeInTheDocument()
+    expect(api.withdrawEvent).toHaveBeenCalledWith(1)
+    expect(api.signUpEvent).not.toHaveBeenCalled()
+  })
+
+  it('zeigt einen Fehler der API als Toast und lädt das Event neu', async () => {
+    vi.mocked(api.signUpEvent).mockRejectedValue(new Error('Das Event ist vorbei'))
+    renderLeiste(lauf)
+    fireEvent.click(await screen.findByRole('button', { name: 'Ich bin angemeldet' }))
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('Das Event ist vorbei'))
+    await waitFor(() => expect(api.currentEvent).toHaveBeenCalledTimes(2))
   })
 })
