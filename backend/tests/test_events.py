@@ -2,6 +2,7 @@
 
 from datetime import date, timedelta
 
+from app.models import Event
 from tests.conftest import login, make_user
 
 TODAY = date.today()
@@ -21,6 +22,15 @@ def create(client, **kw):
     r = client.post("/api/events", json=body)
     assert r.status_code == 201, r.text
     return r.json()
+
+
+def past_event(session, **kw) -> Event:
+    """POST refuses past dates, so this one goes straight into the database."""
+    ev = Event(title="Vorbei", event_date=TODAY - timedelta(days=1), **kw)
+    session.add(ev)
+    session.commit()
+    session.refresh(ev)
+    return ev
 
 
 def test_current_ohne_events_ist_null(client, session):
@@ -60,7 +70,7 @@ def test_current_versteckt_bis_sichtbar_ab(client, session):
 
 def test_current_ignoriert_vergangene_events(client, session):
     admin(client, session)
-    create(client, event_date=in_days(-1))
+    past_event(session)
     assert client.get("/api/events/current").json() is None
 
 
@@ -124,3 +134,45 @@ def test_leerer_link_und_leerer_titel(client, session):
     assert ev["url"] is None
     r = client.post("/api/events", json={"title": "   ", "event_date": in_days(3)})
     assert r.status_code == 422
+
+
+def test_team_und_rabattcode(client, session):
+    admin(client, session)
+    ev = create(client, team_name="  MeterMacher ", discount_code=" MM27 ")
+    assert ev["team_name"] == "MeterMacher"
+    assert ev["discount_code"] == "MM27"
+    r = client.patch(f"/api/events/{ev['id']}", json={"title": "Neu"})
+    assert r.json()["team_name"] == "MeterMacher"
+    r = client.patch(
+        f"/api/events/{ev['id']}", json={"team_name": None, "discount_code": "  "}
+    )
+    assert r.json()["team_name"] is None
+    assert r.json()["discount_code"] is None
+
+
+def test_ohne_team_und_code_sind_beide_null(client, session):
+    admin(client, session)
+    ev = create(client)
+    assert ev["team_name"] is None
+    assert ev["discount_code"] is None
+
+
+def test_vergangenes_datum_wird_abgelehnt(client, session):
+    admin(client, session)
+    r = client.post("/api/events", json={"title": "X", "event_date": in_days(-1)})
+    assert r.status_code == 422
+    assert r.json()["detail"] == "Das Eventdatum liegt in der Vergangenheit"
+    ev = create(client)
+    r = client.patch(f"/api/events/{ev['id']}", json={"event_date": in_days(-1)})
+    assert r.status_code == 422
+
+
+def test_altes_event_bleibt_bearbeitbar(client, session):
+    admin(client, session)
+    alt = past_event(session)
+    r = client.patch(
+        f"/api/events/{alt.id}",
+        json={"title": "Umbenannt", "event_date": alt.event_date.isoformat()},
+    )
+    assert r.status_code == 200
+    assert r.json()["title"] == "Umbenannt"

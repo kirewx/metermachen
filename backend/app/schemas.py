@@ -391,24 +391,36 @@ def _clean_event_title(value: str) -> str:
     return value
 
 
+def _clean_event_text(value: str | None) -> str | None:
+    """Team name and discount code: trimmed, empty means none."""
+    if value is None or not value.strip():
+        return None
+    return value.strip()
+
+
 class EventCreate(BaseModel):
     title: str = Field(max_length=80)
     event_date: date_type
     url: str | None = Field(default=None, max_length=500)
     visible_from: date_type | None = None
+    team_name: str | None = Field(default=None, max_length=60)
+    discount_code: str | None = Field(default=None, max_length=40)
 
     _title = field_validator("title")(_clean_event_title)
     _url = field_validator("url")(_clean_event_url)
+    _text = field_validator("team_name", "discount_code")(_clean_event_text)
 
 
 class EventPatch(BaseModel):
-    """Only fields that were sent are changed; url/visible_from may be sent as
-    null to clear them."""
+    """Only fields that were sent are changed; url, visible_from, team_name and
+    discount_code may be sent as null to clear them."""
 
     title: str | None = Field(default=None, max_length=80)
     event_date: date_type | None = None
     url: str | None = Field(default=None, max_length=500)
     visible_from: date_type | None = None
+    team_name: str | None = Field(default=None, max_length=60)
+    discount_code: str | None = Field(default=None, max_length=40)
 
     @field_validator("title")
     @classmethod
@@ -416,6 +428,7 @@ class EventPatch(BaseModel):
         return None if value is None else _clean_event_title(value)
 
     _url = field_validator("url")(_clean_event_url)
+    _text = field_validator("team_name", "discount_code")(_clean_event_text)
 
 
 class EventOut(BaseModel):
@@ -424,6 +437,8 @@ class EventOut(BaseModel):
     event_date: date_type
     url: str | None
     visible_from: date_type | None
+    team_name: str | None
+    discount_code: str | None
     days_left: int  # negative once the day has passed
 
     @classmethod
@@ -434,6 +449,8 @@ class EventOut(BaseModel):
             event_date=event.event_date,
             url=event.url,
             visible_from=event.visible_from,
+            team_name=event.team_name,
+            discount_code=event.discount_code,
             days_left=(event.event_date - today).days,
         )
 

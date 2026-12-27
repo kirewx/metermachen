@@ -349,4 +349,6 @@ class Event(SQLModel, table=True):
     event_date: date_type = Field(index=True)
     url: str | None = None  # sign-up page, http(s) only
     visible_from: date_type | None = None  # None = visible right away
+    team_name: str | None = None  # the group's team with the organiser
+    discount_code: str | None = None  # shown to every logged-in member
     created_at: datetime = Field(default_factory=utcnow)
