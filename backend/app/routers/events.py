@@ -4,6 +4,7 @@ link, the group's team name and discount code, and who says they signed up."""
 from datetime import date as date_type
 
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, or_, select
 
 from ..deps import get_current_user, get_session, require_admin
@@ -147,7 +148,12 @@ def sign_up(
     event = _open_event(session, event_id)
     if _own_signup(session, event.id, user.id) is None:
         session.add(EventSignup(event_id=event.id, user_id=user.id))
-        session.commit()
+        try:
+            session.commit()
+        except IntegrityError:
+            # Two taps at once (phone and laptop): the other request wrote the
+            # row first, which is the outcome this one wanted too.
+            session.rollback()
     return _out(session, event, user)
 
 

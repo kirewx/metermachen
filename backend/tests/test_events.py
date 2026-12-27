@@ -201,6 +201,23 @@ def test_anmelden_und_zuruecknehmen(client, session):
     assert client.delete(f"/api/events/{ev['id']}/signup").status_code == 200
 
 
+def test_zwei_anmeldungen_im_selben_moment_bleiben_idempotent(
+    client, session, monkeypatch
+):
+    """Phone and laptop at once: both requests see no row, the second insert
+    hits the unique constraint."""
+    from app.routers import events as events_router
+
+    admin(client, session)
+    ev = create(client)
+    signup(client, ev["id"])
+    monkeypatch.setattr(events_router, "_own_signup", lambda *args: None)
+    r = signup(client, ev["id"])
+    assert r.status_code == 200
+    assert r.json()["signed_up"] is True
+    assert len(r.json()["signups"]) == 1
+
+
 def test_anmeldungen_sehen_alle_in_anmeldereihenfolge(client, session):
     admin(client, session)
     ev = create(client)
