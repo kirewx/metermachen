@@ -338,9 +338,26 @@ def _existing_keys(session: Session, user_id: int) -> set[str]:
 MAX_SHOWCASED = 3
 
 
+def wearable_badges(session: Session, unlocks: list[AchievementUnlock]) -> list[tuple]:
+    """Those of the given unlocks that are shown next to a name, each with its
+    (emoji, title, description). Tiers carry no emoji and never are. Together
+    badges are left out while the `together` add-on is off: the profile hides
+    them then, so nobody could take one off to make room for another."""
+    from . import together  # function-level: together kennt achievements.check_unlocks
+
+    together_on = together.enabled(session)
+    out = []
+    for ul in unlocks:
+        if not together_on and ul.key.startswith("together_"):
+            continue
+        info = showcase_info(ul.key, json.loads(ul.context_json or "{}"))
+        if info is not None:
+            out.append((ul, info))
+    return out
+
+
 def showcased_emoji_unlocks(session: Session, user_id: int) -> list[AchievementUnlock]:
-    """The badges a person wears, oldest first. Only unlocks with an emoji count:
-    the others (tiers) are never shown next to a name, whatever their flag says."""
+    """The badges a person wears, oldest first (see wearable_badges)."""
     rows = session.exec(
         select(AchievementUnlock)
         .where(
@@ -349,10 +366,7 @@ def showcased_emoji_unlocks(session: Session, user_id: int) -> list[AchievementU
         )
         .order_by(AchievementUnlock.unlocked_at, AchievementUnlock.id)
     ).all()
-    return [
-        ul for ul in rows
-        if showcase_info(ul.key, json.loads(ul.context_json or "{}")) is not None
-    ]
+    return [ul for ul, _info in wearable_badges(session, list(rows))]
 
 
 def enforce_showcase_limit(session: Session) -> None:

@@ -12,7 +12,7 @@ from app.services.achievements import (
     enforce_showcase_limit,
     showcased_emoji_unlocks,
 )
-from tests.conftest import login, make_user
+from tests.conftest import login, make_addon, make_user
 
 # Keys that carry an emoji, oldest first in the tests below.
 EMOJI_KEYS = [
@@ -146,3 +146,50 @@ def test_vergleich_liefert_abzeichen_in_freischalt_reihenfolge(session):
     from app.services.achievements import showcase_info
 
     assert titel == [showcase_info(k)[1] for k in EMOJI_KEYS[:3]]
+
+
+TOGETHER_KEYS = ["together_first", "together_dream_team", "together_pack"]
+
+
+def test_together_abzeichen_blockieren_nicht_solange_das_addon_aus_ist(client, session):
+    """The profile hides them then, so nobody could take them off to make room."""
+    user = make_user(session)
+    for i, key in enumerate(TOGETHER_KEYS):
+        unlock(session, user, key, tag=i)
+    unlock(session, user, EMOJI_KEYS[0], tag=3, showcased=False)
+    login(client)
+    r = client.patch(f"/api/achievements/{EMOJI_KEYS[0]}", json={"showcased": True})
+    assert r.status_code == 200
+    assert worn(session, user) == [EMOJI_KEYS[0]]
+
+
+def test_together_abzeichen_zaehlen_bei_aktivem_addon(client, session):
+    make_addon(session, key="together", label="Zusammen", enabled=True)
+    user = make_user(session)
+    for i, key in enumerate(TOGETHER_KEYS):
+        unlock(session, user, key, tag=i)
+    unlock(session, user, EMOJI_KEYS[0], tag=3, showcased=False)
+    login(client)
+    r = client.patch(f"/api/achievements/{EMOJI_KEYS[0]}", json={"showcased": True})
+    assert r.status_code == 409
+    assert worn(session, user) == TOGETHER_KEYS
+
+
+def test_vergleich_zeigt_together_abzeichen_nur_bei_aktivem_addon(session):
+    from app.services.achievements import showcase_info
+
+    user = make_user(session)
+    session.add(Season(year=date.today().year, goal_km=1000.0))
+    session.commit()
+    unlock(session, user, TOGETHER_KEYS[0], tag=0)
+    unlock(session, user, EMOJI_KEYS[0], tag=1)
+    titel = lambda: [  # noqa: E731
+        a.title
+        for a in compute_comparison(session, date.today().year).users[0].auszeichnungen
+    ]
+    assert titel() == [showcase_info(EMOJI_KEYS[0])[1]]
+    make_addon(session, key="together", label="Zusammen", enabled=True)
+    assert titel() == [
+        showcase_info(TOGETHER_KEYS[0])[1],
+        showcase_info(EMOJI_KEYS[0])[1],
+    ]

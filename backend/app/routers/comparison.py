@@ -16,7 +16,7 @@ from ..models import (
     User,
     utcnow,
 )
-from ..services.achievements import MAX_SHOWCASED, ensure_monatssieger, showcase_info
+from ..services.achievements import MAX_SHOWCASED, ensure_monatssieger, wearable_badges
 from ..services.factors import FactorResolver
 from ..services.season_window import in_window, season_window
 from ..schemas import (
@@ -97,10 +97,7 @@ def compute_comparison(
     ).all()
     emojis_by_user: dict[int, list[str]] = defaultdict(list)
     auszeichnungen_by_user: dict[int, list[Auszeichnung]] = defaultdict(list)
-    for ul in emoji_rows:
-        info = showcase_info(ul.key, json.loads(ul.context_json or "{}"))
-        if info is None:
-            continue
+    for ul, info in wearable_badges(session, list(emoji_rows)):
         if len(emojis_by_user[ul.user_id]) >= MAX_SHOWCASED:
             continue
         emoji, titel, desc = info
