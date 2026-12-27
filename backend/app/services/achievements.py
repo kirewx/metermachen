@@ -334,12 +334,54 @@ def _existing_keys(session: Session, user_id: int) -> set[str]:
     return set(rows)
 
 
+# Nobody wears more than three badges next to their name.
+MAX_SHOWCASED = 3
+
+
+def showcased_emoji_unlocks(session: Session, user_id: int) -> list[AchievementUnlock]:
+    """The badges a person wears, oldest first. Only unlocks with an emoji count:
+    the others (tiers) are never shown next to a name, whatever their flag says."""
+    rows = session.exec(
+        select(AchievementUnlock)
+        .where(
+            AchievementUnlock.user_id == user_id,
+            AchievementUnlock.showcased == True,  # noqa: E712
+        )
+        .order_by(AchievementUnlock.unlocked_at, AchievementUnlock.id)
+    ).all()
+    return [
+        ul for ul in rows
+        if showcase_info(ul.key, json.loads(ul.context_json or "{}")) is not None
+    ]
+
+
+def enforce_showcase_limit(session: Session) -> None:
+    """Startup clean-up for data from before the limit: everyone keeps the three
+    most recently unlocked badges on, older ones are taken off. Idempotent."""
+    user_ids = session.exec(select(AchievementUnlock.user_id).distinct()).all()
+    changed = False
+    for user_id in user_ids:
+        worn = showcased_emoji_unlocks(session, user_id)
+        for ul in worn[:-MAX_SHOWCASED]:
+            ul.showcased = False
+            session.add(ul)
+            changed = True
+    if changed:
+        session.commit()
+
+
 def _unlock(
     session: Session, user_id: int, key: str, context: dict | None = None,
     unlocked_at: datetime | None = None,
 ) -> bool:
     """Insert-or-ignore: Race (Webhook + Seitenaufruf) fängt der Unique-Constraint ab."""
     ul = AchievementUnlock(user_id=user_id, key=key, context_json=json.dumps(context or {}))
+    # A new badge is put on only while a slot is free; a full set stays as chosen.
+    if (
+        showcase_info(key, context) is not None
+        and len(showcased_emoji_unlocks(session, user_id)) >= MAX_SHOWCASED
+    ):
+        ul.showcased = False
     if unlocked_at is not None:
         ul.unlocked_at = unlocked_at.astimezone(timezone.utc)
     session.add(ul)
