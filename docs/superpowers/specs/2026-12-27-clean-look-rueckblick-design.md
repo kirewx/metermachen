@@ -111,26 +111,78 @@ Frontend:
 
 Modell `Event` (neue Tabelle, entsteht per `create_all`):
 `id`, `title: str`, `event_date: date`, `url: str | None`,
-`visible_from: date | None`, `created_at`.
+`visible_from: date | None`, `team_name: str | None` (max. 60 Zeichen),
+`discount_code: str | None` (max. 40 Zeichen), `created_at`.
+
+Modell `EventSignup` (neue Tabelle): `id`, `event_id` (FK `event`), `user_id`
+(FK `user`), `created_at`; eindeutig je (`event_id`, `user_id`). Eine Zeile
+bedeutet „diese Person hat sich beim Veranstalter angemeldet" — eine
+Selbstauskunft, die App prüft sie nicht.
 
 API (`routers/events.py`, Prefix `/api/events`):
 
 - `GET /api/events/current` (eingeloggt): das nächste Event mit
   `visible_from <= heute` (oder `visible_from` leer) und `event_date >= heute`,
-  sortiert nach `event_date`; sonst `null`. Antwort enthält `days_left`.
+  sortiert nach `event_date`; sonst `null`.
 - `GET /api/events` (Admin): alle, nach Datum.
 - `POST`, `PATCH /{id}`, `DELETE /{id}` (Admin). `url` muss mit `http://` oder
-  `https://` beginnen, sonst `422`.
+  `https://` beginnen, sonst `422`. `team_name` und `discount_code` werden
+  getrimmt, leer bedeutet `null`; per `PATCH` mit `null` löschbar.
+  Ein `event_date` vor heute wird mit `422` („Das Eventdatum liegt in der
+  Vergangenheit") abgelehnt — bei `POST` immer, bei `PATCH` nur, wenn sich das
+  Datum gegenüber dem gespeicherten ändert. `DELETE` entfernt auch die
+  Anmeldungen des Events.
+- `PUT /{id}/signup` und `DELETE /{id}/signup` (eingeloggt): markiert die
+  eigene Anmeldung bzw. nimmt sie zurück; beide sind idempotent und antworten
+  mit dem Event. `404`, wenn es das Event nicht gibt oder es noch nicht sichtbar
+  ist; `409` („Das Event ist vorbei"), wenn `event_date` vor heute liegt.
+
+Jede Event-Antwort (`EventOut`) enthält neben den Modellfeldern `days_left`,
+`signups` (Liste aus `user_id`, `display_name`, `avatar`, nach Anmeldezeit
+sortiert, nur aktive Mitglieder) und `signed_up` (ob die anfragende Person in
+der Liste steht). Der Rabattcode ist damit für alle eingeloggten Mitglieder
+sichtbar, auch ohne eigene Anmeldung.
 
 Frontend:
 
 - `components/ui/EventCountdown.tsx`, eingebunden oben in `pages/Vergleich.tsx`
-  (über den Ansichts-Tabs): Zahl der Tage, „Tage bis zum {Titel}" (bei 1 „Tag",
-  am Eventtag „Heute: {Titel}"), rechts „Anmelden ↗" als externer Link
-  (`target="_blank" rel="noopener noreferrer"`), nur wenn `url` gesetzt ist.
-  Ohne Event rendert nichts.
-- Admin: neuer einklappbarer Abschnitt „Events" mit Liste, Formular
-  (Titel, Datum, Link, Sichtbar ab) und Löschen.
+  (über den Ansichts-Tabs). Ohne Event rendert nichts. Sonst bis zu drei Zeilen:
+  1. Zahl der Tage, „Tage bis zum {Titel}" (bei 1 „Tag", am Eventtag
+     „Heute: {Titel}"), rechts „Anmelden ↗" als externer Link
+     (`target="_blank" rel="noopener noreferrer"`), nur wenn `url` gesetzt ist.
+  2. „Team: {team_name}" und „Code: {discount_code}" mit Knopf „Kopieren"
+     (Zwischenablage, Toast „Code kopiert", bei Fehler „Kopieren nicht
+     möglich"). Jeder Teil erscheint nur, wenn er gesetzt ist; fehlen beide,
+     entfällt die Zeile.
+  3. Avatare der Angemeldeten mit Ring (siehe Rangliste) als Links aufs Profil
+     (höchstens acht, der Rest als „+N"), der Zähler „{n} dabei" (bei 0 „Noch
+     niemand dabei") und der Umschalter „Ich bin angemeldet" bzw. nach dem
+     Klick „Angemeldet ✓" (`aria-pressed`); ein weiterer Klick nimmt die
+     Markierung zurück.
+- Rangliste (`components/comparison/RaceBahnen.tsx`, Saison- und Monatsansicht):
+  Wer in `signups` des aktuellen Events steht, bekommt einen Ring in der
+  Akzentfarbe um den Avatar. `Avatar` erhält dafür die optionale Eigenschaft
+  `ring`; die Zeile bleibt gleich breit. Dieselben Ring-Avatare in der
+  Countdown-Leiste direkt darüber dienen als Legende. Für Screenreader hängt
+  die Zeile „, angemeldet zum {Titel}" an ihr `aria-label` an. Ohne aktuelles
+  Event gibt es keinen Ring. Andere Listen (Challenge-Rennen, Feed, Arena)
+  bleiben unverändert.
+- `pages/Profil.tsx`: Im Kopf des Profils steht „Angemeldet: {Titel}", wenn die
+  gezeigte Person in `signups` des aktuellen Events steht.
+- Leiste, Rangliste und Profil teilen sich die Abfrage `current-event`; nach
+  dem Umschalten der eigenen Anmeldung wird sie aus der Antwort aktualisiert.
+- Admin: neuer einklappbarer Abschnitt „Events" mit Liste und Formular (Titel,
+  Datum, Link, Sichtbar ab, Teamname, Rabattcode). Jede Zeile zeigt die Zahl
+  der Anmeldungen und hat „Bearbeiten" und „Löschen". „Bearbeiten" lädt das
+  Event ins Formular (Knöpfe „Speichern" und „Abbrechen") und speichert per
+  `PATCH` — nötig, weil Löschen und Neuanlegen die Anmeldungen verwirft. Beim
+  Anlegen lässt das Datumsfeld kein Datum vor heute zu (`min`).
+
+Anmeldungen erzeugen keinen Feed-Eintrag.
+
+Für die neuen `Event`-Spalten gibt es keine Migration: Die Tabelle entsteht
+erst mit diesem Branch. Eine lokale DB, die den Branch schon einmal gestartet
+hat, wird neu aufgesetzt.
 
 Der Stuttgart-Lauf wird nicht vorbefüllt: Der Termin 2027 war bei der Recherche
 am 27.12.2026 noch nicht auffindbar. Der Admin trägt Datum und Link ein.
@@ -223,6 +275,8 @@ vom hellen/dunklen Modus unabhängig.
 - `404` (keine Saison): Fehlermeldung der API wie auf den anderen Seiten.
 - Abzeichen-`409`: Toast mit dem Text der API.
 - Event-Formular: API-Fehler als Toast, wie im übrigen Admin-Bereich.
+- Anmelde-Umschalter: API-Fehler (`404`, `409`) als Toast; die Leiste lädt
+  danach das aktuelle Event neu.
 
 ## Tests
 
@@ -236,7 +290,12 @@ Backend (Pytest):
   neuer Unlock bei drei belegten Plätzen → nicht ausgerüstet, Bereinigung
   behält die drei neuesten, Unlocks ohne Emoji zählen nicht.
 - `test_events.py`: `current` beachtet `visible_from` und Datum, `days_left`,
-  Admin-CRUD, Nicht-Admin `403`, ungültige URL `422`.
+  Admin-CRUD, Nicht-Admin `403`, ungültige URL `422`; Teamname/Rabattcode
+  setzen, trimmen und per `PATCH` löschen; vergangenes Datum `422` bei `POST`
+  und bei geändertem Datum im `PATCH`, unverändertes altes Datum bleibt
+  erlaubt; Signup an/aus und doppelt (idempotent), `signups` und `signed_up`
+  in der Antwort, deaktivierte Mitglieder fehlen, `404` vor `visible_from`,
+  `409` nach dem Eventtag, Löschen des Events entfernt die Anmeldungen.
 
 Frontend (Vitest/RTL):
 
@@ -245,7 +304,14 @@ Frontend (Vitest/RTL):
 - `cards.test.ts`: Karten entfallen ohne Daten, Reihenfolge, Sieger vs. geschafft.
 - `WrapViewer.test.tsx`: Blättern, Fortschritt, Schließen.
 - `BadgeSlots.test.tsx`: drei Plätze, Ablegen, Sperre bei vollen Plätzen.
-- `EventCountdown.test.tsx`: Tage/Tag/Heute, Link nur mit URL, nichts ohne Event.
+- `EventCountdown.test.tsx`: Tage/Tag/Heute, Link nur mit URL, nichts ohne Event;
+  Team-/Code-Zeile nur mit Werten, Kopieren, Zähler und „+N" ab neun
+  Anmeldungen, Umschalter in beiden Zuständen.
+- `RaceBahnen.test.tsx`: Ring und `aria-label`-Zusatz nur bei Angemeldeten,
+  kein Ring ohne Event.
+- `Profil.test.tsx`: Hinweis „Angemeldet: {Titel}" nur bei angemeldeter Person.
+- `Admin.test.tsx`: Felder Teamname/Rabattcode, Bearbeiten speichert per
+  `PATCH`, Zahl der Anmeldungen.
 
 ## Nicht in diesem Branch
 
