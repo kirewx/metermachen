@@ -85,7 +85,6 @@ export default function JahresVerlauf({ data, mode = 'mm' }: { data: Comparison;
                 stroke={farbe}
                 strokeWidth={2.5}
                 connectNulls
-                style={{ filter: `drop-shadow(0 0 4px ${farbe})` }}
                 dot={(p: DotItemDotProps) =>
                   p.index === letzte ? (
                     <circle key={`dot-${p.index}`} cx={p.cx} cy={p.cy} r={4} fill={farbe} />
