@@ -187,7 +187,7 @@ function Inhalt({ card, name }: { card: WrapCardData; name: string }) {
                 {' '}
                 Dazu {card.more === 1 ? 'kommt' : 'kommen'}{' '}
                 <b className="text-white">
-                  {card.more} weitere {card.more === 1 ? 'Challenge' : 'Challenges'}
+                  {card.more === 1 ? 'eine weitere Challenge' : `${card.more} weitere Challenges`}
                 </b>
                 , die du geschafft hast.
               </>
@@ -229,8 +229,11 @@ export default function WrapCard({ card, name, children }: Props) {
       }}
       className="flex h-full flex-col px-6 pb-6 pt-11 text-[#f2fbfd]"
     >
-      <Inhalt card={card} name={name} />
-      {children && <div className="mt-auto pt-4">{children}</div>}
+      {/* Own column, so a card's chips (mt-auto) sit right above the footer. */}
+      <div className="flex min-h-0 flex-1 flex-col">
+        <Inhalt card={card} name={name} />
+      </div>
+      {children && <div className="pt-4">{children}</div>}
     </div>
   )
 }

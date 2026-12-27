@@ -1,6 +1,6 @@
 # Cleaner Look, Abzeichen-Plätze, Event-Countdown und Saison-Rückblick — Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Ruhigerer Look, Rennen-Tab ohne seitliches Scrollen, höchstens drei ausgerüstete Abzeichen, Event-Countdown und ein Saison-Rückblick mit Admin-Freigabe.
 
@@ -107,80 +107,80 @@ export function buildCards(wrap: Wrap, typ: string | null): WrapCardData[]
 
 **Files:** `frontend/src/index.css`, `components/comparison/ChallengeRennen.tsx`, `components/comparison/JahresVerlauf.tsx`
 
-- [ ] `.dark`-Tokens auf die Werte aus Spec §1 setzen; `.hud-grid { display: none }`; `glow-puls` auf dezentes Rahmen-Aufhellen.
-- [ ] In `ChallengeRennen.tsx` die Zeile `boxShadow: fuehrt ? …` entfernen; in `JahresVerlauf.tsx` das `drop-shadow` entfernen.
-- [ ] `npm test` grün, commit `style(ui): cleaner look — no glow, hairline borders`.
+- [x] `.dark`-Tokens auf die Werte aus Spec §1 setzen; `.hud-grid { display: none }`; `glow-puls` auf dezentes Rahmen-Aufhellen.
+- [x] In `ChallengeRennen.tsx` die Zeile `boxShadow: fuehrt ? …` entfernen; in `JahresVerlauf.tsx` das `drop-shadow` entfernen.
+- [x] `npm test` grün, commit `style(ui): cleaner look — no glow, hairline borders`.
 
 ### Task 2: Rennen-Tab
 
 **Files:** `components/comparison/RaceBahnen.tsx`, `RaceBahnen.test.tsx`
 
-- [ ] Tests zuerst (bestehende anpassen): (a) kein Element mit Klasse `overflow-x-auto`/`min-w-[640px]`; (b) mit `me` in den Daten erscheint „Dein Stand", „Platz 2 von 3" und „… MM bis Platz 1"; (c) Führende Person sieht „Vorsprung"; (d) Monatsansicht ohne Meilenstein-Legende; (e) Profil-Link je Zeile bleibt.
-- [ ] Umsetzen laut Spec §2. `me` kommt über `useQuery({queryKey:['me'], queryFn: api.me})`.
-- [ ] `npm test -- RaceBahnen` grün, commit `feat(vergleich): Rennen-Tab ohne seitliches Scrollen, Dein Stand`.
+- [x] Tests zuerst (bestehende anpassen): (a) kein Element mit Klasse `overflow-x-auto`/`min-w-[640px]`; (b) mit `me` in den Daten erscheint „Dein Stand", „Platz 2 von 3" und „… MM bis Platz 1"; (c) Führende Person sieht „Vorsprung"; (d) Monatsansicht ohne Meilenstein-Legende; (e) Profil-Link je Zeile bleibt.
+- [x] Umsetzen laut Spec §2. `me` kommt über `useQuery({queryKey:['me'], queryFn: api.me})`.
+- [x] `npm test -- RaceBahnen` grün, commit `feat(vergleich): Rennen-Tab ohne seitliches Scrollen, Dein Stand`.
 
 ### Task 3: Abzeichen-Grenze (Backend)
 
 **Files:** `services/achievements.py`, `routers/achievements.py`, `routers/comparison.py`, `seed.py`, `tests/test_showcase_limit.py`
 
-- [ ] Tests: viertes Ausrüsten → 409 mit deutschem Text; Ablegen → 200; `_unlock` bei 3 belegten → `showcased False`; `_unlock` bei 2 belegten → `True`; `enforce_showcase_limit` behält die 3 neuesten; Unlocks ohne Emoji zählen nicht und bleiben unberührt; Vergleich liefert höchstens 3 in `unlocked_at`-Reihenfolge.
-- [ ] Umsetzen, `seed_all` ruft `enforce_showcase_limit(session)` nach dem Commit auf.
-- [ ] `uv run pytest -q` grün, commit `feat(achievements): at most three showcased badges`.
+- [x] Tests: viertes Ausrüsten → 409 mit deutschem Text; Ablegen → 200; `_unlock` bei 3 belegten → `showcased False`; `_unlock` bei 2 belegten → `True`; `enforce_showcase_limit` behält die 3 neuesten; Unlocks ohne Emoji zählen nicht und bleiben unberührt; Vergleich liefert höchstens 3 in `unlocked_at`-Reihenfolge.
+- [x] Umsetzen, `seed_all` ruft `enforce_showcase_limit(session)` nach dem Commit auf.
+- [x] `uv run pytest -q` grün, commit `feat(achievements): at most three showcased badges`.
 
 ### Task 4: Abzeichen-Plätze (Frontend)
 
 **Files:** `components/achievements/BadgeSlots.tsx` (+ Test), `ProfileAchievements.tsx`, `components/ui/AuszeichnungsBadges.tsx` (+ Test)
 
-- [ ] Tests: drei Plätze sichtbar, belegte zeigen Emoji+Titel; Klick auf belegten Platz ruft `onToggle` mit dem Achievement; bei drei belegten sind übrige Buttons `disabled` und der Hinweistext steht da; `AuszeichnungsBadges` rendert bei 5 Einträgen nur 3.
-- [ ] `BadgeSlots({achievements, onToggle})`: Quelle sind Achievements mit `achieved && emoji`; ausgerüstet = `showcased === true`.
-- [ ] `ProfileAchievements`: bei `own` `BadgeSlots` über der Liste; `toggle.onError` → Toast mit `e.message`.
-- [ ] Commit `feat(profil): three badge slots`.
+- [x] Tests: drei Plätze sichtbar, belegte zeigen Emoji+Titel; Klick auf belegten Platz ruft `onToggle` mit dem Achievement; bei drei belegten sind übrige Buttons `disabled` und der Hinweistext steht da; `AuszeichnungsBadges` rendert bei 5 Einträgen nur 3.
+- [x] `BadgeSlots({achievements, onToggle})`: Quelle sind Achievements mit `achieved && emoji`; ausgerüstet = `showcased === true`.
+- [x] `ProfileAchievements`: bei `own` `BadgeSlots` über der Liste; `toggle.onError` → Toast mit `e.message`.
+- [x] Commit `feat(profil): three badge slots`.
 
 ### Task 5: Events (Backend)
 
 **Files:** `models.py`, `schemas.py`, `routers/events.py`, `main.py`, `tests/test_events.py`
 
-- [ ] Tests: `current` ohne Events → `null`; Event in der Zukunft mit `visible_from` morgen → `null`; sichtbar → `days_left` korrekt; vergangenes Event → `null`; bei zwei sichtbaren das frühere; Admin-CRUD; Nicht-Admin `403` auf POST; URL ohne `http(s)://` → `422`; leere URL → `None`.
-- [ ] Umsetzen, Router in `main.py` einhängen.
-- [ ] Commit `feat(events): event countdown API`.
+- [x] Tests: `current` ohne Events → `null`; Event in der Zukunft mit `visible_from` morgen → `null`; sichtbar → `days_left` korrekt; vergangenes Event → `null`; bei zwei sichtbaren das frühere; Admin-CRUD; Nicht-Admin `403` auf POST; URL ohne `http(s)://` → `422`; leere URL → `None`.
+- [x] Umsetzen, Router in `main.py` einhängen.
+- [x] Commit `feat(events): event countdown API`.
 
 ### Task 6: Events (Frontend)
 
 **Files:** `api/client.ts`, `components/ui/EventCountdown.tsx` (+ Test), `components/admin/EventsAdmin.tsx`, `pages/Vergleich.tsx`, `pages/Admin.tsx`
 
-- [ ] Tests: „12 Tage bis zum Stuttgart-Lauf"; „1 Tag bis zum …"; `days_left 0` → „Heute: …"; Link „Anmelden" nur mit `url` und mit `rel="noopener noreferrer"`; ohne Event leer.
-- [ ] Umsetzen; `EventCountdown` oben in `Vergleich` (nicht im Archiv), `EventsAdmin` als `Collapsible` in `Admin`.
-- [ ] Commit `feat(events): countdown bar and admin section`.
+- [x] Tests: „12 Tage bis zum Stuttgart-Lauf"; „1 Tag bis zum …"; `days_left 0` → „Heute: …"; Link „Anmelden" nur mit `url` und mit `rel="noopener noreferrer"`; ohne Event leer.
+- [x] Umsetzen; `EventCountdown` oben in `Vergleich` (nicht im Archiv), `EventsAdmin` als `Collapsible` in `Admin`.
+- [x] Commit `feat(events): countdown bar and admin section`.
 
 ### Task 7: Rückblick (Backend)
 
 **Files:** `schemas.py`, `services/wrap.py`, `routers/wrap.py`, `main.py`, `seed.py`, `tests/test_wrap.py`
 
-- [ ] Tests laut Spec §Tests (Summen, Tage, Woche, längste Strecke/Zeit, `null` ohne Dauer, Kategorien, Meilensteine, Unlocks im Zeitraum, Challenges won/geschafft/nicht dabei, 403/Admin/Add-on, Release idempotent, Unrelease entfernt Event).
-- [ ] `compute_wrap` umsetzen; Aktivitätsauswahl wie `compute_comparison` (Fenster, ab `start_date` wenn gestartet).
-- [ ] Router + Add-on `rueckblick` in `KNOWN_ADDONS`.
-- [ ] Commit `feat(wrap): season recap API with admin release`.
+- [x] Tests laut Spec §Tests (Summen, Tage, Woche, längste Strecke/Zeit, `null` ohne Dauer, Kategorien, Meilensteine, Unlocks im Zeitraum, Challenges won/geschafft/nicht dabei, 403/Admin/Add-on, Release idempotent, Unrelease entfernt Event).
+- [x] `compute_wrap` umsetzen; Aktivitätsauswahl wie `compute_comparison` (Fenster, ab `start_date` wenn gestartet).
+- [x] Router + Add-on `rueckblick` in `KNOWN_ADDONS`.
+- [x] Commit `feat(wrap): season recap API with admin release`.
 
 ### Task 8: Rückblick (Frontend)
 
 **Files:** `api/client.ts`, `components/wrap/cards.ts` (+ Test), `WrapCard.tsx`, `WrapViewer.tsx` (+ Test), `pages/Rueckblick.tsx`, `App.tsx`
 
-- [ ] Tests `cards.test.ts`: volle Daten → 6 Karten in Reihenfolge; ohne Challenges → keine Challenge-Karte; ohne `longest_distance` → keine Längste-Karte; `won` → Überschrift SIEGER, sonst GESCHAFFT; mehr als 4 Kategorien → „Weitere"; leere Saison → leere Liste.
-- [ ] Tests `WrapViewer.test.tsx`: zeigt Karte 1, Klick „Weiter" → Karte 2, „Zurück" → Karte 1, „Schließen" ruft `onClose`, letzte Karte hat „Fertig".
-- [ ] Umsetzen; Route `/rueckblick` außerhalb von `<Layout>`.
-- [ ] Commit `feat(wrap): story cards for the season recap`.
+- [x] Tests `cards.test.ts`: volle Daten → 6 Karten in Reihenfolge; ohne Challenges → keine Challenge-Karte; ohne `longest_distance` → keine Längste-Karte; `won` → Überschrift SIEGER, sonst GESCHAFFT; mehr als 4 Kategorien → „Weitere"; leere Saison → leere Liste.
+- [x] Tests `WrapViewer.test.tsx`: zeigt Karte 1, Klick „Weiter" → Karte 2, „Zurück" → Karte 1, „Schließen" ruft `onClose`, letzte Karte hat „Fertig".
+- [x] Umsetzen; Route `/rueckblick` außerhalb von `<Layout>`.
+- [x] Commit `feat(wrap): story cards for the season recap`.
 
 ### Task 9: Einstiege
 
 **Files:** `pages/Profil.tsx`, `components/feed/FeedItem.tsx`, `components/admin/RueckblickAdmin.tsx`, `pages/Admin.tsx`
 
-- [ ] Profil: Knopf „Mein Rückblick" (eigenes Profil; Admin oder Add-on `rueckblick` aktiv).
-- [ ] Feed: `wrap_release` → „Dein Zwischenstand ist da" + Link.
-- [ ] Admin: Abschnitt mit Vorschau, Freigeben/Zurücknehmen.
-- [ ] Tests ergänzen (Profil-Knopf sichtbar/unsichtbar, Feed-Karte), commit `feat(wrap): entry points in profile, feed and admin`.
+- [x] Profil: Knopf „Mein Rückblick" (eigenes Profil; Admin oder Add-on `rueckblick` aktiv).
+- [x] Feed: `wrap_release` → „Dein Zwischenstand ist da" + Link.
+- [x] Admin: Abschnitt mit Vorschau, Freigeben/Zurücknehmen.
+- [x] Tests ergänzen (Profil-Knopf sichtbar/unsichtbar, Feed-Karte), commit `feat(wrap): entry points in profile, feed and admin`.
 
 ### Task 10: Abschlussprüfung
 
-- [ ] `uv run pytest -q`, `npm test`, `npm run lint`, `npm run build` — alles grün.
-- [ ] App lokal mit Testdaten starten, Screenshots am Handy-Format: Rennen-Tab, Profil mit Plätzen, Countdown, alle Rückblick-Karten. Auf seitliches Scrollen prüfen (`scrollWidth <= clientWidth`).
-- [ ] Plan-Häkchen setzen, commit.
+- [x] `uv run pytest -q`, `npm test`, `npm run lint`, `npm run build` — alles grün.
+- [x] App lokal mit Testdaten starten, Screenshots am Handy-Format: Rennen-Tab, Profil mit Plätzen, Countdown, alle Rückblick-Karten. Auf seitliches Scrollen prüfen (`scrollWidth <= clientWidth`).
+- [x] Plan-Häkchen setzen, commit.
