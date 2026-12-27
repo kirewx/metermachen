@@ -3,10 +3,14 @@ import { MAX_ABZEICHEN } from '../ui/AuszeichnungsBadges'
 
 type Props = { achievements: Achievement[]; onToggle: (a: Achievement) => void }
 
-/** Unlocked achievements that can be worn next to a name, oldest first. */
+/**
+ * Unlocked achievements that can be worn next to a name, oldest first. Without
+ * a stored unlock (`showcased` is null) there is nothing to put on or take off
+ * yet, however far the numbers have come.
+ */
 function tragbare(achievements: Achievement[]): Achievement[] {
   return achievements
-    .filter((a) => a.achieved && a.emoji)
+    .filter((a) => a.achieved && a.emoji && a.showcased != null)
     .sort((a, b) => (a.unlocked_at ?? '').localeCompare(b.unlocked_at ?? ''))
 }
 
@@ -15,7 +19,7 @@ function tragbare(achievements: Achievement[]): Achievement[] {
 export default function BadgeSlots({ achievements, onToggle }: Props) {
   const alle = tragbare(achievements)
   if (alle.length === 0) return null
-  const getragen = alle.filter((a) => a.showcased ?? true).slice(0, MAX_ABZEICHEN)
+  const getragen = alle.filter((a) => a.showcased).slice(0, MAX_ABZEICHEN)
   const voll = getragen.length >= MAX_ABZEICHEN
   const plaetze = Array.from({ length: MAX_ABZEICHEN }, (_, i) => getragen[i] ?? null)
 

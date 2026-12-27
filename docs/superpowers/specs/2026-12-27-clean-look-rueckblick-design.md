@@ -107,6 +107,14 @@ Frontend:
 - `AuszeichnungsBadges` zeigt höchstens drei Einträge (Schutz gegen Altdaten) und
   bleibt der einzige Ort, der ein Abzeichen neben einem Namen rendert.
 
+Nachtrag aus der Review:
+
+- Solange das Add-on `together` aus ist, zählen Together-Abzeichen weder für
+  das Limit noch erscheinen sie neben dem Namen. Das Profil blendet sie dann
+  aus, man könnte sie also nicht ablegen, um Platz zu schaffen.
+- `BadgeSlots` führt nur Abzeichen mit gespeicherter Freischaltung
+  (`showcased` nicht `null`).
+
 ## 4 · Event-Countdown
 
 Modell `Event` (neue Tabelle, entsteht per `create_all`):

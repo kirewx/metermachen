@@ -90,6 +90,22 @@ describe('BadgeSlots', () => {
     expect(screen.queryByText('Titel offen')).toBeNull()
   })
 
+  it('führt kein Abzeichen ohne gespeicherte Freischaltung', () => {
+    // Reached by the numbers, but the server has no unlock to switch on or off yet.
+    render(
+      <BadgeSlots
+        achievements={[
+          badge('a', '🎩', { showcased: true }),
+          badge('club', '⚡', { showcased: null }),
+        ]}
+        onToggle={() => {}}
+      />,
+    )
+    const plaetze = screen.getByRole('list', { name: 'Ausgerüstete Abzeichen' })
+    expect(within(plaetze).getAllByText('Frei')).toHaveLength(2)
+    expect(screen.queryByRole('button', { name: /Titel club/ })).toBeNull()
+  })
+
   it('rendert nichts, solange kein Abzeichen freigeschaltet ist', () => {
     const { container } = render(<BadgeSlots achievements={[badge('stufe', null)]} onToggle={() => {}} />)
     expect(container).toBeEmptyDOMElement()
