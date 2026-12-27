@@ -15,6 +15,7 @@ vi.mock('../../api/client', () => ({
       entries: [{ user_id: 1, scaled_km: 100, rank: 1 }],
     }),
     markComparisonSeen: vi.fn().mockResolvedValue({ seen_at: '2020-01-01T00:00:00Z', entries: [] }),
+    currentEvent: vi.fn().mockResolvedValue(null),
   },
 }))
 
@@ -190,5 +191,37 @@ describe('RaceBahnen am Handy', () => {
     await screen.findByRole('region', { name: 'Dein Stand' })
     expect(screen.getByLabelText('Profil von Mara')).toHaveAttribute('aria-current', 'true')
     expect(screen.getByLabelText('Profil von Erik')).not.toHaveAttribute('aria-current')
+  })
+})
+
+describe('RaceBahnen Event-Anmeldung', () => {
+  const event = {
+    id: 1, title: 'Stuttgart-Lauf', event_date: '2027-05-30', url: null, visible_from: null,
+    team_name: null, discount_code: null, days_left: 12, signed_up: false,
+    signups: [{ user_id: 2, display_name: 'Mara', avatar: 'icon:rad' }],
+  }
+
+  it('gibt Angemeldeten einen Ring und nennt das Event im Label', async () => {
+    vi.mocked(api.currentEvent).mockResolvedValue(event)
+    renderRace()
+    const mara = await screen.findByLabelText('Profil von Mara, angemeldet zum Stuttgart-Lauf')
+    expect(mara.querySelector('.ring-accent')).not.toBeNull()
+    const erik = screen.getByLabelText('Profil von Erik')
+    expect(erik.querySelector('.ring-accent')).toBeNull()
+  })
+
+  it('zeigt den Ring auch in der Monatsansicht', async () => {
+    vi.mocked(api.currentEvent).mockResolvedValue(event)
+    renderRace('mm', { ...data, month: '2026-09' } as Comparison)
+    const mara = await screen.findByLabelText('Profil von Mara, angemeldet zum Stuttgart-Lauf')
+    expect(mara.querySelector('.ring-accent')).not.toBeNull()
+  })
+
+  it('zeigt ohne Event keinen Ring', async () => {
+    vi.mocked(api.currentEvent).mockResolvedValue(null)
+    const { container } = renderRace()
+    await waitFor(() => expect(api.currentEvent).toHaveBeenCalled())
+    expect(container.querySelector('.ring-accent')).toBeNull()
+    expect(screen.getByLabelText('Profil von Mara')).toBeInTheDocument()
   })
 })

@@ -8,6 +8,7 @@ import AuszeichnungsBadges from '../ui/AuszeichnungsBadges'
 import Avatar from '../ui/Avatar'
 import Card from '../ui/Card'
 import Icon from '../ui/Icon'
+import { useCurrentEvent } from '../ui/useCurrentEvent'
 import { computeSinceLastSeen, describeSinceLastSeen } from './sinceLastSeen'
 import { toDisplay, unitLabel, type UnitMode } from './unit'
 import { userColor } from './userColor'
@@ -60,6 +61,9 @@ function DeinStand({ ich, users, mode, anteil }: StandProps) {
 export default function RaceBahnen({ data, mode = 'mm' }: { data: Comparison; mode?: UnitMode }) {
   const monthly = data.month != null
   const { data: me } = useQuery({ queryKey: ['me'], queryFn: () => api.me() })
+  // Who signed up for the event in the countdown bar above gets a ring.
+  const { data: event } = useCurrentEvent()
+  const angemeldet = new Set(event?.signups.map((s) => s.user_id))
   const { data: lastSeen } = useQuery({
     queryKey: ['comparison-last-seen', data.year],
     queryFn: () => api.lastSeenComparison(data.year),
@@ -109,11 +113,12 @@ export default function RaceBahnen({ data, mode = 'mm' }: { data: Comparison; mo
           const hasMeters = u.total_scaled_km > 0
           const seit = since.active ? since.perUser[u.user_id] : undefined
           const zuwachs = seit && seit.delta > 0 ? seit : undefined
+          const dabei = event != null && angemeldet.has(u.user_id)
           return (
             <Link
               key={u.user_id}
               to={profilPfad(u.user_id, data.year)}
-              aria-label={`Profil von ${u.display_name}`}
+              aria-label={`Profil von ${u.display_name}${dabei ? `, angemeldet zum ${event.title}` : ''}`}
               aria-current={eigene ? 'true' : undefined}
               className="grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center gap-3 border-b border-line py-3 transition last:border-0 hover:opacity-80"
             >
@@ -122,7 +127,7 @@ export default function RaceBahnen({ data, mode = 'mm' }: { data: Comparison; mo
               </span>
               <div className="relative min-w-0">
                 <div className="flex min-w-0 items-center gap-2">
-                  <Avatar value={u.avatar} size="sm" />
+                  <Avatar value={u.avatar} size="sm" ring={dabei} />
                   <span
                     className={`truncate text-sm font-bold ${eigene ? 'text-accent' : 'text-ink'}`}
                   >
