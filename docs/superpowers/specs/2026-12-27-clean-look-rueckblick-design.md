@@ -159,6 +159,13 @@ Frontend:
      niemand dabei") und der Umschalter „Ich bin angemeldet" bzw. nach dem
      Klick „Angemeldet ✓" (`aria-pressed`); ein weiterer Klick nimmt die
      Markierung zurück.
+
+  Wer angemeldet ist, sieht die Leiste eingeklappt: nur Zeile 1 in kleinerer
+  Schrift, ohne „Anmelden ↗", damit sie am Handy nicht den Bildschirm füllt.
+  Ein Pfeil rechts („Details zeigen" / „Details ausblenden", `aria-expanded`)
+  klappt die Zeilen 2 und 3 samt Link auf und wieder zu. Die Wahl gilt bis zum
+  Verlassen der Seite; jedes An- oder Abmelden setzt sie zurück (angemeldet =
+  eingeklappt, nicht angemeldet = offen). Ohne Anmeldung gibt es keinen Pfeil.
 - Rangliste (`components/comparison/RaceBahnen.tsx`, Saison- und Monatsansicht):
   Wer in `signups` des aktuellen Events steht, bekommt einen Ring in der
   Akzentfarbe um den Avatar. `Avatar` erhält dafür die optionale Eigenschaft
@@ -306,7 +313,9 @@ Frontend (Vitest/RTL):
 - `BadgeSlots.test.tsx`: drei Plätze, Ablegen, Sperre bei vollen Plätzen.
 - `EventCountdown.test.tsx`: Tage/Tag/Heute, Link nur mit URL, nichts ohne Event;
   Team-/Code-Zeile nur mit Werten, Kopieren, Zähler und „+N" ab neun
-  Anmeldungen, Umschalter in beiden Zuständen.
+  Anmeldungen, Umschalter in beiden Zuständen; eingeklappt nach dem Anmelden
+  und für Angemeldete von Anfang an, auf- und zuklappen, offen nach dem
+  Zurücknehmen.
 - `RaceBahnen.test.tsx`: Ring und `aria-label`-Zusatz nur bei Angemeldeten,
   kein Ring ohne Event.
 - `Profil.test.tsx`: Hinweis „Angemeldet: {Titel}" nur bei angemeldeter Person.

@@ -30,6 +30,8 @@ const person = (id: number, name: string) => ({
   avatar: 'icon:laufen',
 })
 
+const angemeldet: AppEvent = { ...lauf, signed_up: true, signups: [person(2, 'Mara')] }
+
 function renderLeiste(event: AppEvent | null) {
   vi.mocked(api.currentEvent).mockResolvedValue(event)
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -156,29 +158,73 @@ describe('EventCountdown: Anmeldungen', () => {
     expect(screen.queryByText(/^\+\d/)).toBeNull()
   })
 
-  it('meldet an und zeigt danach den neuen Stand', async () => {
+  it('meldet an und klappt danach auf die Countdown-Zeile zusammen', async () => {
     vi.mocked(api.signUpEvent).mockResolvedValue({
-      ...lauf,
-      signed_up: true,
-      signups: [person(2, 'Mara')],
+      ...angemeldet,
+      team_name: 'MeterMacher',
+      discount_code: 'MM27',
     })
-    renderLeiste(lauf)
+    renderLeiste({ ...lauf, team_name: 'MeterMacher', discount_code: 'MM27' })
     const knopf = await screen.findByRole('button', { name: 'Ich bin angemeldet' })
     expect(knopf).toHaveAttribute('aria-pressed', 'false')
+    // Nothing to fold away before the sign-up.
+    expect(screen.queryByRole('button', { name: /Details/ })).toBeNull()
     fireEvent.click(knopf)
-    const an = await screen.findByRole('button', { name: 'Angemeldet ✓' })
-    expect(an).toHaveAttribute('aria-pressed', 'true')
+    const auf = await screen.findByRole('button', { name: 'Details zeigen' })
+    expect(auf).toHaveAttribute('aria-expanded', 'false')
     expect(api.signUpEvent).toHaveBeenCalledWith(1)
-    expect(screen.getByText('1 dabei')).toBeInTheDocument()
+    expect(screen.getByText('Tage bis zum Stuttgart-Lauf')).toBeInTheDocument()
+    expect(screen.queryByText('MM27')).toBeNull()
+    expect(screen.queryByText('1 dabei')).toBeNull()
+    expect(screen.queryByRole('link')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Angemeldet ✓' })).toBeNull()
   })
 
-  it('nimmt die Anmeldung zurück', async () => {
+  it('ist für Angemeldete von Anfang an eingeklappt', async () => {
+    renderLeiste({ ...angemeldet, discount_code: 'MM27' })
+    expect(await screen.findByText('12')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Details zeigen' })).toBeInTheDocument()
+    expect(screen.queryByText('MM27')).toBeNull()
+    expect(screen.queryByRole('link')).toBeNull()
+  })
+
+  it('lässt sich wieder auf- und zuklappen', async () => {
+    renderLeiste({ ...angemeldet, discount_code: 'MM27' })
+    fireEvent.click(await screen.findByRole('button', { name: 'Details zeigen' }))
+    const zu = screen.getByRole('button', { name: 'Details ausblenden' })
+    expect(zu).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('MM27')).toBeInTheDocument()
+    expect(screen.getByText('1 dabei')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Anmelden/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Angemeldet ✓' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    fireEvent.click(zu)
+    expect(screen.queryByText('MM27')).toBeNull()
+  })
+
+  it('nimmt die Anmeldung zurück und bleibt danach offen', async () => {
     vi.mocked(api.withdrawEvent).mockResolvedValue(lauf)
-    renderLeiste({ ...lauf, signed_up: true, signups: [person(2, 'Mara')] })
-    fireEvent.click(await screen.findByRole('button', { name: 'Angemeldet ✓' }))
+    renderLeiste(angemeldet)
+    fireEvent.click(await screen.findByRole('button', { name: 'Details zeigen' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Angemeldet ✓' }))
     expect(await screen.findByRole('button', { name: 'Ich bin angemeldet' })).toBeInTheDocument()
     expect(api.withdrawEvent).toHaveBeenCalledWith(1)
     expect(api.signUpEvent).not.toHaveBeenCalled()
+    expect(screen.getByText('Noch niemand dabei')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Details/ })).toBeNull()
+  })
+
+  it('klappt nach erneutem Anmelden wieder ein, auch wenn vorher von Hand geöffnet', async () => {
+    vi.mocked(api.withdrawEvent).mockResolvedValue(lauf)
+    vi.mocked(api.signUpEvent).mockResolvedValue(angemeldet)
+    renderLeiste(angemeldet)
+    fireEvent.click(await screen.findByRole('button', { name: 'Details zeigen' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Angemeldet ✓' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Ich bin angemeldet' }))
+    expect(await screen.findByRole('button', { name: 'Details zeigen' })).toBeInTheDocument()
+    expect(screen.queryByText('1 dabei')).toBeNull()
   })
 
   it('zeigt einen Fehler der API als Toast und lädt das Event neu', async () => {
