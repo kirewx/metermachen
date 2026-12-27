@@ -2,7 +2,9 @@
 
 from datetime import date, timedelta
 
-from app.models import Event
+from sqlmodel import select
+
+from app.models import Event, EventSignup
 from tests.conftest import login, make_user
 
 TODAY = date.today()
@@ -176,3 +178,92 @@ def test_altes_event_bleibt_bearbeitbar(client, session):
     )
     assert r.status_code == 200
     assert r.json()["title"] == "Umbenannt"
+
+
+def signup(client, event_id):
+    return client.put(f"/api/events/{event_id}/signup")
+
+
+def test_anmelden_und_zuruecknehmen(client, session):
+    admin(client, session)
+    ev = create(client)
+    assert ev["signups"] == []
+    assert ev["signed_up"] is False
+    r = signup(client, ev["id"])
+    assert r.status_code == 200
+    assert r.json()["signed_up"] is True
+    assert [s["display_name"] for s in r.json()["signups"]] == ["Chef"]
+    assert len(signup(client, ev["id"]).json()["signups"]) == 1  # idempotent
+    r = client.delete(f"/api/events/{ev['id']}/signup")
+    assert r.status_code == 200
+    assert r.json()["signed_up"] is False
+    assert r.json()["signups"] == []
+    assert client.delete(f"/api/events/{ev['id']}/signup").status_code == 200
+
+
+def test_anmeldungen_sehen_alle_in_anmeldereihenfolge(client, session):
+    admin(client, session)
+    ev = create(client)
+    signup(client, ev["id"])
+    mara = make_user(session, username="mara")
+    login(client, username="mara")
+    cur = client.get("/api/events/current").json()
+    assert cur["signed_up"] is False
+    assert [s["display_name"] for s in cur["signups"]] == ["Chef"]
+    signup(client, ev["id"])
+    cur = client.get("/api/events/current").json()
+    assert cur["signed_up"] is True
+    assert cur["signups"][1] == {
+        "user_id": mara.id,
+        "display_name": "Mara",
+        "avatar": "icon:laufen",
+    }
+
+
+def test_deaktivierte_fehlen_in_den_anmeldungen(client, session):
+    admin(client, session)
+    ev = create(client)
+    mara = make_user(session, username="mara")
+    session.add(EventSignup(event_id=ev["id"], user_id=mara.id))
+    mara.is_active = False
+    session.add(mara)
+    session.commit()
+    assert client.get("/api/events/current").json()["signups"] == []
+
+
+def test_anmelden_vor_sichtbar_ab_oder_ohne_event_404(client, session):
+    admin(client, session)
+    ev = create(client, visible_from=in_days(1))
+    assert signup(client, ev["id"]).status_code == 404
+    assert signup(client, 999).status_code == 404
+
+
+def test_anmelden_nach_dem_event_409(client, session):
+    admin(client, session)
+    alt = past_event(session)
+    r = signup(client, alt.id)
+    assert r.status_code == 409
+    assert r.json()["detail"] == "Das Event ist vorbei"
+    assert client.delete(f"/api/events/{alt.id}/signup").status_code == 409
+
+
+def test_anmelden_braucht_login(client):
+    assert signup(client, 1).status_code == 401
+
+
+def test_event_loeschen_entfernt_die_anmeldungen(client, session):
+    admin(client, session)
+    ev = create(client)
+    signup(client, ev["id"])
+    assert client.delete(f"/api/events/{ev['id']}").status_code == 204
+    assert session.exec(select(EventSignup)).all() == []
+
+
+def test_user_loeschen_entfernt_seine_anmeldungen(client, session):
+    admin(client, session)
+    ev = create(client)
+    mara = make_user(session, username="mara")
+    session.add(EventSignup(event_id=ev["id"], user_id=mara.id))
+    session.commit()
+    assert client.delete(f"/api/users/{mara.id}").status_code == 204
+    assert session.exec(select(EventSignup)).all() == []

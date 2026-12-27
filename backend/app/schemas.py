@@ -12,6 +12,7 @@ from .models import (
     CategoryFactorChange,
     Event,
     Season,
+    User,
 )
 
 
@@ -431,6 +432,12 @@ class EventPatch(BaseModel):
     _text = field_validator("team_name", "discount_code")(_clean_event_text)
 
 
+class EventSignupOut(BaseModel):
+    user_id: int
+    display_name: str
+    avatar: str
+
+
 class EventOut(BaseModel):
     id: int
     title: str
@@ -440,9 +447,13 @@ class EventOut(BaseModel):
     team_name: str | None
     discount_code: str | None
     days_left: int  # negative once the day has passed
+    signups: list[EventSignupOut]  # active members, in sign-up order
+    signed_up: bool  # whether the asking member is among them
 
     @classmethod
-    def from_event(cls, event: Event, today: date_type) -> "EventOut":
+    def from_event(
+        cls, event: Event, today: date_type, signups: list[User], viewer_id: int
+    ) -> "EventOut":
         return cls(
             id=event.id,
             title=event.title,
@@ -452,6 +463,13 @@ class EventOut(BaseModel):
             team_name=event.team_name,
             discount_code=event.discount_code,
             days_left=(event.event_date - today).days,
+            signups=[
+                EventSignupOut(
+                    user_id=u.id, display_name=u.display_name, avatar=u.avatar
+                )
+                for u in signups
+            ],
+            signed_up=any(u.id == viewer_id for u in signups),
         )
 
 
