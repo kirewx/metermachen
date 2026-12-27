@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { MemoryRouter } from 'react-router-dom'
 import Admin from './Admin'
 
 const patchCategory = vi.fn().mockResolvedValue({})
@@ -48,7 +49,9 @@ function renderAdmin() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={qc}>
-      <Admin />
+      <MemoryRouter>
+        <Admin />
+      </MemoryRouter>
     </QueryClientProvider>,
   )
 }
@@ -117,5 +120,16 @@ describe('Admin hidden achievements', () => {
     expect(s.getByText('noch niemand')).toBeInTheDocument()
     expect(s.getByText('Hattrick')).toBeInTheDocument()
     expect(s.getByText(/Lisa · 2\.8\.2026/)).toBeInTheDocument()
+  })
+})
+
+describe('Admin Saison-Rückblick', () => {
+  it('bietet die Vorschau und die Freigabe für alle an', async () => {
+    renderAdmin()
+    expect(await screen.findByRole('link', { name: 'Vorschau öffnen' })).toHaveAttribute(
+      'href',
+      '/rueckblick',
+    )
+    expect(screen.getByRole('button', { name: 'Für alle freigeben' })).toBeInTheDocument()
   })
 })

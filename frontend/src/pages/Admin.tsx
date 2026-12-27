@@ -13,6 +13,7 @@ import {
 } from '../api/client'
 import ChallengesAdmin from '../components/admin/ChallengesAdmin'
 import EventsAdmin from '../components/admin/EventsAdmin'
+import RueckblickAdmin from '../components/admin/RueckblickAdmin'
 import HiddenAchievementsAdmin from '../components/admin/HiddenAchievementsAdmin'
 import Avatar from '../components/ui/Avatar'
 import Button from '../components/ui/Button'
@@ -50,6 +51,7 @@ export default function Admin() {
       <Jahr />
       <AddOns />
       <EventsAdmin />
+      <RueckblickAdmin />
       <ChallengesAdmin />
       <Mitglieder />
       <Einladungen />

@@ -2,7 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
-import type { CategoryShare, Comparison, ComparisonUser } from '../api/client'
+import { api } from '../api/client'
+import type { AddOn, CategoryShare, Comparison, ComparisonUser } from '../api/client'
 import Profil from './Profil'
 
 function kat(id: number, name: string, icon: string, km: number): CategoryShare {
@@ -80,6 +81,7 @@ vi.mock('../api/client', () => ({
         hidden: false, tier: null, discipline: null, unlocked_at: null, emoji: null, showcased: null, claimed_by: null },
     ]),
     patchAchievement: vi.fn().mockResolvedValue({}),
+    addons: vi.fn().mockResolvedValue([]),
     stravaStatus: vi.fn().mockResolvedValue({ enabled: false, connected: false }),
     patchMe: vi.fn(),
     logout: vi.fn().mockResolvedValue(undefined),
@@ -169,5 +171,52 @@ describe('Profilseite', () => {
     expect(screen.getByRole('button', { name: /wird getragen/ })).toBeInTheDocument()
     expect(await screen.findByLabelText('Anzeigename')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Logout/ })).toBeInTheDocument()
+  })
+})
+
+describe('Profilseite: Rückblick', () => {
+  const rueckblick = (active: boolean): AddOn[] => [
+    {
+      id: 9, key: 'rueckblick', label: 'Saison-Rückblick', description: '',
+      enabled: active, active_from: null, active_until: null, active,
+    },
+  ]
+  const alsAdmin = (is_admin: boolean) =>
+    vi.mocked(api.me).mockResolvedValue({
+      id: 2, username: 'erik', display_name: 'Erik', avatar: 'icon:laufen', is_admin,
+    })
+  const link = () => screen.queryByRole('link', { name: /Mein Rückblick/ })
+
+  it('zeigt den Rückblick nicht, solange er nicht freigegeben ist', async () => {
+    alsAdmin(false)
+    vi.mocked(api.addons).mockResolvedValue(rueckblick(false))
+    renderProfil('/profil/2?jahr=2026')
+    await screen.findByLabelText('Anzeigename')
+    expect(link()).toBeNull()
+  })
+
+  it('zeigt ihn nach der Freigabe auf dem eigenen Profil, mit der gewählten Saison', async () => {
+    alsAdmin(false)
+    vi.mocked(api.addons).mockResolvedValue(rueckblick(true))
+    renderProfil('/profil/2?jahr=2026')
+    expect(await screen.findByRole('link', { name: /Mein Rückblick/ })).toHaveAttribute(
+      'href',
+      '/rueckblick?jahr=2026',
+    )
+  })
+
+  it('zeigt ihn Admins schon vor der Freigabe als Vorschau', async () => {
+    alsAdmin(true)
+    vi.mocked(api.addons).mockResolvedValue(rueckblick(false))
+    renderProfil('/profil/2?jahr=2026')
+    expect(await screen.findByRole('link', { name: /Mein Rückblick/ })).toBeInTheDocument()
+  })
+
+  it('zeigt ihn nie auf fremden Profilen', async () => {
+    alsAdmin(true)
+    vi.mocked(api.addons).mockResolvedValue(rueckblick(true))
+    renderProfil('/profil/1?jahr=2026')
+    await screen.findByText('Kira')
+    expect(link()).toBeNull()
   })
 })

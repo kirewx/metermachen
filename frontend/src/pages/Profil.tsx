@@ -34,6 +34,7 @@ export default function Profil() {
   const year = Number.isInteger(jahrParam) && jahrParam > 0 ? jahrParam : aktive
 
   const { data: me } = useQuery({ queryKey: ['me'], queryFn: api.me })
+  const { data: addons = [] } = useQuery({ queryKey: ['addons'], queryFn: () => api.addons() })
   const { data, error } = useQuery({
     queryKey: ['comparison', year],
     queryFn: () => api.comparison(year),
@@ -70,6 +71,11 @@ export default function Profil() {
     ich && vergleichAn
       ? { name: ich.display_name, achsen: profilAchsen(ich, data.users, spezialId) }
       : null
+
+  // Own profile only; admins see it before the release, as the preview.
+  const rueckblickSichtbar =
+    me?.id === user.user_id &&
+    (me.is_admin || addons.some((a) => a.key === 'rueckblick' && a.active))
 
   const laengste = activities.reduce((m, a) => Math.max(m, a.scaled_km), 0)
   const schnitt = activities.length > 0 ? user.total_scaled_km / activities.length : 0
@@ -151,6 +157,21 @@ export default function Profil() {
           MM je Eintrag · längste Aktivität {Math.round(laengste)} MM
         </p>
       </Card>
+
+      {rueckblickSichtbar && (
+        <Link
+          to={`/rueckblick?jahr=${year}`}
+          className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-card p-4 transition hover:border-accent"
+        >
+          <span>
+            <span className="block text-sm font-bold text-ink">Mein Rückblick</span>
+            <span className="block text-xs text-ink-mute">
+              Deine Saison in ein paar Karten zum Durchtippen
+            </span>
+          </span>
+          <span className="shrink-0 text-sm font-bold text-accent">Ansehen →</span>
+        </Link>
+      )}
 
       <PartnerCard userId={user.user_id} />
 

@@ -343,6 +343,7 @@ export type FeedEvent = {
     | 'challenge_end'
     | 'challenge_sieger'
     | 'together'
+    | 'wrap_release'
   user_id: number | null
   display_name: string | null
   avatar: string | null

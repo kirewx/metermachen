@@ -25,7 +25,9 @@ function renderLeiste(event: AppEvent | null) {
   )
 }
 
-beforeEach(() => vi.mocked(api.currentEvent).mockReset())
+beforeEach(() => {
+  vi.mocked(api.currentEvent).mockReset()
+})
 
 describe('EventCountdown', () => {
   it('zeigt die Tage bis zum Event', async () => {

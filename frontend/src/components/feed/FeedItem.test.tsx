@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import type { FeedEvent } from '../../api/client'
 import FeedItem from './FeedItem'
@@ -88,6 +89,21 @@ describe('FeedItem together', () => {
     )
     expect(screen.getByText(/waren zusammen unterwegs/)).toHaveTextContent(
       'Erik und Anna waren zusammen unterwegs',
+    )
+  })
+})
+
+describe('FeedItem season recap release', () => {
+  it('announces the recap with a link to it', () => {
+    render(
+      <MemoryRouter>
+        <FeedItem ev={ev({ type: 'wrap_release' })} />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('Dein Zwischenstand ist da')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Rückblick ansehen/ })).toHaveAttribute(
+      'href',
+      '/rueckblick',
     )
   })
 })

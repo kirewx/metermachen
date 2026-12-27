@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import type { FeedEvent } from '../../api/client'
 import Icon from '../ui/Icon'
 import { undListe } from '../ui/undListe'
@@ -201,6 +202,17 @@ export default function FeedItem({ ev }: { ev: FeedEvent }) {
               'niemand hat es geschafft'
             )}
           </span>
+        </div>
+      )}
+      {ev.type === 'wrap_release' && (
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
+          <span>✨</span>
+          <span className="text-ink">
+            <b>Dein Zwischenstand ist da</b> — deine Saison bisher in ein paar Karten.
+          </span>
+          <Link to="/rueckblick" className="font-bold text-accent hover:underline">
+            Rückblick ansehen →
+          </Link>
         </div>
       )}
       {(ev.type === 'recap_week' || ev.type === 'recap_month') && <RecapCard ev={ev} />}
