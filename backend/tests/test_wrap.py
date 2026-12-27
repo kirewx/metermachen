@@ -384,3 +384,16 @@ def test_feed_zeigt_die_freigabe_nur_bei_aktivem_addon(client, session):
     session.add(addon)
     session.commit()
     assert "wrap_release" not in typen()
+
+
+def test_neu_punkt_ignoriert_die_freigabe_bei_inaktivem_addon(client, session):
+    make_season(session, year=date.today().year, end_date=None)
+    make_user(session, is_admin=True)
+    login(client)
+    client.post("/api/wrap/release")
+    assert client.get("/api/feed/unseen").json() == {"has_new": True}
+    addon = session.exec(select(AddOn).where(AddOn.key == "rueckblick")).one()
+    addon.enabled = False  # the feed hides the announcement now
+    session.add(addon)
+    session.commit()
+    assert client.get("/api/feed/unseen").json() == {"has_new": False}

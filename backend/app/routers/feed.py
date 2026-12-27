@@ -95,6 +95,8 @@ def feed_unseen(
     stmt = select(FeedEvent)
     if not together.enabled(session):  # wie feed_page: unsichtbare Events zählen nicht
         stmt = stmt.where(FeedEvent.type != "together")
+    if not wrap_released(session):  # hidden in feed_page too
+        stmt = stmt.where(FeedEvent.type != "wrap_release")
     newest = session.exec(
         stmt.order_by(FeedEvent.created_at.desc()).limit(1)  # type: ignore[attr-defined]
     ).first()
